@@ -188,7 +188,7 @@ export function patchShadow(mat, nightUniform, eclipse) {
           "    if (t > 0.0) {",
           "      float perp = length(V - t * awayFromSun);",
           "      float umbraR = max(0.0, uCasterRadius * (1.0 - t / uUmbraLength));",
-          "      float penumbraR = uCasterRadius + t * uSunRadius / D;",
+          "      float penumbraR = uCasterRadius + t * (uSunRadius + uCasterRadius) / D;",
           "      float core = 0.05;",
           "      if (t > uUmbraLength) {",
           "        float k = uCasterRadius * (D + t) / (t * uSunRadius);",

@@ -37,10 +37,10 @@ export function createDispatch(els) {
       const a = apod.value.data;
       const media =
         a.mediaType === "image"
-          ? `<a href="${esc(safeUrl(a.hdurl || a.url))}" target="_blank" rel="noopener"><img src="${esc(safeUrl(a.url))}" alt="${esc(a.title)}"></a>`
+          ? `<a href="${esc(safeUrl(a.hdurl || a.url))}" target="_blank" rel="noopener"><img src="${esc(safeUrl(a.url))}" alt="${esc(a.title || "Untitled")}"></a>`
           : `<a class="link" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">Open today's media</a>`;
       parts.push(
-        `<section><h4>Picture of the day</h4>${media}<p class="cap-line">${esc(a.title)}</p><p class="dim">${
+        `<section><h4>Picture of the day</h4>${media}<p class="cap-line">${esc(a.title || "Untitled")}</p><p class="dim">${
           a.copyright ? `Credit: ${esc(a.copyright.trim())}` : "NASA APOD"
         }</p></section>`
       );
@@ -81,6 +81,7 @@ export function createDispatch(els) {
     if (stale) parts.push(`<p class="dim">Some data is cached from an earlier visit.</p>`);
     els.body.innerHTML = parts.join("");
     els.badge.textContent = neo.status === "fulfilled" ? String(neo.value.data.count) : "";
+    els.badge.title = "Near-Earth objects today";
   }
 
   els.key.value = getApiKey() === "DEMO_KEY" ? "" : getApiKey();

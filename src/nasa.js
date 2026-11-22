@@ -23,6 +23,12 @@ function ymd(d) {
   return d.toISOString().slice(0, 10);
 }
 
+const APOD_ZONE = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+
+export function apodDay(now = new Date()) {
+  return APOD_ZONE.format(now);
+}
+
 function readEntry(storeKey) {
   const raw = readStore(storeKey);
   if (!raw) return null;
@@ -79,7 +85,7 @@ async function getJson(path) {
 }
 
 export function loadApod() {
-  return cached("apod", ymd(new Date()), async () => {
+  return cached("apod", apodDay(), async () => {
     const j = await getJson("/planetary/apod");
     return { title: j.title, url: j.url, hdurl: j.hdurl, mediaType: j.media_type, date: j.date, copyright: j.copyright || null };
   });
@@ -115,7 +121,6 @@ export function loadFlares() {
     const rows = (Array.isArray(j) ? j : []).map((f) => ({
       cls: f.classType,
       peak: f.peakTime,
-      region: f.sourceLocation || null,
     }));
     rows.sort((a, b) => (a.peak < b.peak ? 1 : a.peak > b.peak ? -1 : 0));
     return { count: rows.length, latest: rows[0] || null };

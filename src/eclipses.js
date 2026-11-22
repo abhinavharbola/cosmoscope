@@ -17,15 +17,21 @@ function cachedFinder(search, shape) {
   };
 }
 
-export const nextSolarEclipse = cachedFinder(Astronomy.SearchGlobalSolarEclipse, (e) => ({
+const shapeSolar = (e) => ({
   kind: e.kind,
   ms: e.peak.date.getTime(),
   latitude: e.latitude,
   longitude: e.longitude,
-}));
+});
 
-export const nextLunarEclipse = cachedFinder(Astronomy.SearchLunarEclipse, (e) => ({
+const shapeLunar = (e) => ({
   kind: e.kind,
   ms: e.peak.date.getTime(),
   obscuration: e.obscuration,
-}));
+});
+
+export const createSolarFinder = () => cachedFinder(Astronomy.SearchGlobalSolarEclipse, shapeSolar);
+export const createLunarFinder = () => cachedFinder(Astronomy.SearchLunarEclipse, shapeLunar);
+
+export const nextSolarEclipse = createSolarFinder();
+export const nextLunarEclipse = createLunarFinder();

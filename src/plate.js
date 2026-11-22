@@ -3,7 +3,7 @@ import { distanceAU, separationAU, moonOffset } from "./ephemeris.js";
 import { esc } from "./escape.js";
 import { formatDuration, fmtNum, fmtCeil, formatAU, formatGravity, formatMass, shortDate } from "./format.js";
 import { KIND_LABEL, DEFAULT_SOURCE } from "./missions.js";
-import { nextSolarEclipse, nextLunarEclipse } from "./eclipses.js";
+import { createSolarFinder, createLunarFinder } from "./eclipses.js";
 import { $, has, setText, setHTML } from "./dom.js";
 import { sim } from "./sim.js";
 
@@ -173,6 +173,9 @@ export function createPlate(world) {
   }
 
 
+  const plateSolar = createSolarFinder();
+  const plateLunar = createLunarFinder();
+
   function updateLive() {
     const id = world.state.focus;
     if (has(world.craft, id)) {
@@ -191,21 +194,18 @@ export function createPlate(world) {
     const centerId = d.parent || id;
     const centerBody = bodies[centerId];
     if (!centerBody) return;
-    const sunAU = distanceAU(centerBody.pos);
+    let bodyPos = centerBody.pos;
+    if (d.parent) {
+      const moonOff = moonOffset(id, sim.ms);
+      bodyPos = [centerBody.pos[0] + moonOff[0], centerBody.pos[1] + moonOff[1], centerBody.pos[2] + moonOff[2]];
+    }
+    const sunAU = distanceAU(bodyPos);
     if (sunEl) setText(sunEl, `${formatAU(sunAU)} AU`);
     let lightText = `Sunlight takes ${formatDuration(sunAU / C_AU_S)} to arrive.`;
 
     if (id !== "Earth") {
       let eAU;
-      if (d.parent) {
-        const off = moonOffset(id, sim.ms);
-        eAU = separationAU(
-          [centerBody.pos[0] + off[0], centerBody.pos[1] + off[1], centerBody.pos[2] + off[2]],
-          bodies.Earth.pos
-        );
-      } else {
-        eAU = separationAU(centerBody.pos, bodies.Earth.pos);
-      }
+      eAU = separationAU(bodyPos, bodies.Earth.pos);
       if (earthEl) {
         if (d.parent === "Earth") setText(earthEl, `${fmtNum(eAU * AU_KM, 6)} km`);
         else setText(earthEl, `${formatAU(eAU)} AU`);
@@ -215,10 +215,10 @@ export function createPlate(world) {
 
     let note = "";
     if (id === "Earth") {
-      const s = nextSolarEclipse(sim.ms - 3 * 3600000);
+      const s = plateSolar(sim.ms - 3 * 3600000);
       if (s && Math.abs(s.ms - sim.ms) < 3 * 3600000) note = `${s.kind} solar eclipse.`;
     } else if (id === "Moon") {
-      const l = nextLunarEclipse(sim.ms - 3 * 3600000);
+      const l = plateLunar(sim.ms - 3 * 3600000);
       if (l && Math.abs(l.ms - sim.ms) < 3 * 3600000) note = `${l.kind} lunar eclipse.`;
     }
     setText($("plate-light"), note ? `${lightText} ${note}` : lightText);

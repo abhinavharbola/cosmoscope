@@ -1,15 +1,17 @@
-export function createDialog(root, card, close) {
+export function createDialog(root, card, close, fallback = null) {
   let returnTo = null;
 
   function toggle(force) {
     const open = force === undefined ? root.hidden : force;
+    const wasHidden = root.hidden;
     root.hidden = !open;
     if (open) {
-      returnTo = document.activeElement;
+      if (wasHidden) returnTo = document.activeElement;
       card.focus();
-    } else if (returnTo && returnTo.focus) {
-      if (!returnTo.closest("[hidden]")) returnTo.focus();
+    } else if (!wasHidden) {
+      const target = returnTo && returnTo.focus && !returnTo.closest("[hidden]") ? returnTo : fallback;
       returnTo = null;
+      if (target && target.focus) target.focus();
     }
   }
 

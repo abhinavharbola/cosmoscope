@@ -71,8 +71,8 @@ const nav = createNav(world, focusOn);
 const plate = createPlate(world);
 const dock = createDock({ world, focusOn, viewCtl });
 const pulseCtl = createPulseControl(world, ruler);
-const help = createDialog($("help"), $("help-card"), $("help-close"));
-const about = createDialog($("about"), $("about-card"), $("about-close"));
+const help = createDialog($("help"), $("help-card"), $("help-close"), $("btn-view"));
+const about = createDialog($("about"), $("about-card"), $("about-close"), $("btn-view"));
 const hint = createHint();
 const sync = createHashSync({ world, focusOn, viewCtl });
 
@@ -92,8 +92,13 @@ function goTo(step) {
 
 const tours = createTours({ goTo, closeMenus: menus.close });
 
+const momentButtons = [];
 MOMENTS.forEach((m) => {
   const b = document.createElement("button");
+  if (m.needs) {
+    b.hidden = true;
+    momentButtons.push([m.needs, b]);
+  }
   b.innerHTML = `${m.label}<small>${m.iso.slice(0, 10)}</small>`;
   b.addEventListener("click", () => {
     goTo({
@@ -159,6 +164,7 @@ world
   .loadMissions()
   .then((list) => {
     nav.buildMissionIndex(list);
+    for (const [needed, button] of momentButtons) button.hidden = !has(world.craft, needed);
     const wanted = sync.pending();
     if (wanted && has(world.craft, wanted) && world.state.focus === "Overview") focusOn(wanted);
   })

@@ -4,7 +4,7 @@ export const TOURS = [
   {
     id: "planets",
     title: "The planets",
-    blurb: "Ten stops, Sun to Pluto",
+    blurb: "Ten stops: the whole system, then Mercury to Pluto",
     steps: [
       {
         focus: "Overview",

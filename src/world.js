@@ -17,6 +17,7 @@ import { createTrack, pathPoints, pathHead, trailAlpha, trailSpanMs, loadCatalog
 
 const ART_BASE = 0.035;
 const PULSE_MAX_AU = 120;
+const ECLIPSE_VIEW_AU = 0.00025;
 const ORBIT_REBUILD_MS = 25 * 365.25 * 86400000;
 const SUN_INTENSITY = 7;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -335,7 +336,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
   }
 
   function minDistanceFor(id, eclipse = false) {
-    if (eclipse) return 0.001;
+    if (eclipse) return 1e-4;
     if (isView(id)) return 0.01;
     if (Object.hasOwn(craft, id)) return 1e-4;
     return displayRadius(bodies[id].data) * 1.15;
@@ -589,7 +590,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
 
   function desiredDistance(id) {
     if (isView(id)) return VIEWS[id].dist;
-    if (state.eclipseView) return 0.006;
+    if (state.eclipseView) return ECLIPSE_VIEW_AU;
     if (Object.hasOwn(craft, id)) return craftFocusDistance(craft[id]);
     const b = bodies[id];
     const ringFactor = b.data.rings ? 2.4 : 1;
@@ -686,7 +687,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     const earthSpin = greenwichRaRad(simMs);
     const shellScale = state.trueScale ? 1.02 : 1.05;
     const camLen = camera.position.length();
-    const fadeId = state.focus === "Moon" ? "Earth" : state.focus;
+    const fadeId = bodies[state.focus]?.data.parent || state.focus;
 
     for (const id of Object.keys(bodies)) {
       const b = bodies[id];

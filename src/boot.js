@@ -25,6 +25,7 @@
     if (!window.cosmosReady) window.cosmosFatal("Cosmos failed to start.", message);
   }
   window.addEventListener("error", function (e) {
+    if (e && e.filename && /^https?:/.test(location.protocol) && e.filename.indexOf(location.origin) !== 0) return;
     early(e && e.message);
   });
   window.addEventListener("unhandledrejection", function (e) {
@@ -36,13 +37,17 @@
       early("A required script could not be loaded. Check your connection and any content blockers.");
     });
   }
-  function watchdog() {
-    if (window.cosmosReady) return;
-    if (document.hidden) {
-      setTimeout(watchdog, 5000);
+  var visibleMs = 0;
+  var tick = setInterval(function () {
+    if (window.cosmosReady) {
+      clearInterval(tick);
       return;
     }
-    early("Startup took too long.");
-  }
-  setTimeout(watchdog, 30000);
+    if (document.hidden) return;
+    visibleMs += 1000;
+    if (visibleMs >= 30000) {
+      clearInterval(tick);
+      early("Startup took too long.");
+    }
+  }, 1000);
 })();

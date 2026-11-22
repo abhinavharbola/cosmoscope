@@ -66,6 +66,9 @@ export function toggleReverse() {
 
 export function jumpNow() {
   sim.ms = Date.now();
+  sim.paused = false;
+  sim.direction = 1;
+  setScale(1);
 }
 
 export function isLive() {

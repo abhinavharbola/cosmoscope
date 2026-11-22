@@ -65,5 +65,5 @@ export function buildHash(focus, scale, ms, nowMs, flags = {}) {
   if (v && Number.isFinite(v.az) && Number.isFinite(v.el) && Number.isFinite(v.logDist)) {
     p.set("v", `${fixed(v.az, 1)}_${fixed(v.el, 1)}_${fixed(v.logDist, 2)}`);
   }
-  return p.toString();
+  return p.toString().replace(/%3A/g, ":");
 }
