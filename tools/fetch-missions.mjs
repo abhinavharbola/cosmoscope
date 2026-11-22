@@ -17,7 +17,7 @@ import {
 const root = new URL("../", import.meta.url);
 const DEFAULT_CONFIG = "tools/missions-sources.json";
 const DEFAULT_OUT = "data/missions.json";
-const DEFAULT_MAX_KB = 700;
+const DEFAULT_MAX_KB = 1000;
 const PAUSE_MS = 400;
 const RETRIES = 3;
 

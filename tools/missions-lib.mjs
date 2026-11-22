@@ -1,3 +1,4 @@
+import * as Astronomy from "astronomy-engine";
 import { AU_KM } from "../src/data.js";
 import { hermiteAt, CATALOG_VERSION, KINDS, DEFAULT_SOURCE } from "../src/missions.js";
 
@@ -9,6 +10,18 @@ export const CHUNK_ROWS = 4000;
 const DAY_MS = 86400000;
 
 const round = (x, d) => Number(x.toFixed(d));
+
+export const QUANTIZATION_AU = 0.5 * 10 ** -POS_DECIMALS * Math.sqrt(3);
+
+export function tdbJdToUtMs(jd) {
+  const tdbMs = (jd - 2440587.5) * DAY_MS;
+  let ut = tdbMs;
+  for (let i = 0; i < 3; i++) {
+    const t = Astronomy.MakeTime(new Date(ut));
+    ut = tdbMs - (t.tt - t.ut) * DAY_MS;
+  }
+  return Math.round(ut);
+}
 
 export function utcStamp(ms) {
   return new Date(ms).toISOString().slice(0, 16).replace("T", " ");
@@ -79,14 +92,16 @@ export function parseVectors(resultText) {
   }
   const targetMatch = text.match(/Target body name:\s*(.+?)(?:\s{2,}|\{|\n)/);
   const rows = [];
+  const jds = [];
   for (const line of text.slice(a + 5, b).split("\n")) {
     const f = line.split(",").map((s) => s.trim());
     if (f.length < 8) continue;
     const nums = [f[2], f[3], f[4], f[5], f[6], f[7]].map(Number);
     if (!nums.every(Number.isFinite)) throw new Error(`unreadable row: ${line.slice(0, 120)}`);
     rows.push(nums);
+    jds.push(Number(f[0]));
   }
-  return { target: targetMatch ? targetMatch[1].trim() : null, rows };
+  return { target: targetMatch ? targetMatch[1].trim() : null, rows, jds };
 }
 
 export function densify(chunks, parsed) {
@@ -98,7 +113,8 @@ export function densify(chunks, parsed) {
   parsed.forEach((c, ci) => {
     const ch = chunks[ci];
     c.rows.forEach((r, k) => {
-      ms[w] = ch.startMs + k * ch.stepMs;
+      const jd = c.jds ? c.jds[k] : NaN;
+      ms[w] = Number.isFinite(jd) && jd > 2000000 ? tdbJdToUtMs(jd) : ch.startMs + k * ch.stepMs;
       for (let j = 0; j < 3; j++) {
         p[w * 3 + j] = round(r[j], POS_DECIMALS);
         v[w * 3 + j] = round(r[3 + j], VEL_DECIMALS);
@@ -174,7 +190,7 @@ export function encodeObject(cfg, dense, thinned, target) {
     t,
     p,
     v,
-    errorAU: Math.ceil(thinned.maxErrAU * 1e10) / 1e10,
+    errorAU: Math.ceil((thinned.maxErrAU + QUANTIZATION_AU) * 1e10) / 1e10,
   };
   if (target) out.target = target;
   if (cfg.color) out.color = cfg.color;

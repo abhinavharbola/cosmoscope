@@ -11,7 +11,9 @@ export function injectProxy(html, rawUrl) {
   if (!html.includes(META)) throw new Error("proxy meta tag not found");
   const out = html
     .replace(META, () => `<meta name="nasa-proxy" content="${attr}">`)
-    .replace(/(connect-src [^;"]*)/, (m) => `${m} ${url.origin}`);
+    .replace(/(connect-src [^;"]*)/, (m) =>
+      m.includes(" https://api.nasa.gov") ? m.replace(" https://api.nasa.gov", ` ${url.origin}`) : `${m} ${url.origin}`
+    );
   if (!out.includes(`content="${attr}"`) || !out.includes(url.origin)) throw new Error("proxy injection failed");
   return out;
 }
