@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cosmos</title>
 <meta name="description" content="A solar system you can scrub through time, driven by real ephemerides and NASA data.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cHh7MYZdv5A6xXa8Wl5KJw0QCccauTtFIkXpnACdC0c='; style-src 'self'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://api.nasa.gov; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cHh7MYZdv5A6xXa8Wl5KJw0QCccauTtFIkXpnACdC0c='; style-src 'self'; font-src 'self'; img-src 'self' data: https://apod.nasa.gov; connect-src 'self' https://api.nasa.gov; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#05070d">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Cosmos">
@@ -47,7 +47,7 @@
 <aside id="dispatch" hidden>
   <div id="dispatch-body"></div>
   <div class="keyrow">
-    <input id="api-key" placeholder="NASA API key" autocomplete="off" spellcheck="false">
+    <input id="api-key" aria-label="NASA API key" placeholder="NASA API key" autocomplete="off" spellcheck="false">
     <button id="api-save" class="ghost">Save</button>
   </div>
 </aside>
