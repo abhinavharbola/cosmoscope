@@ -23,7 +23,9 @@ export function horizonsText(body, startMs, rows, stepMs, target = "Mars (499)")
   for (let k = 0; k < rows; k++) {
     const ms = startMs + k * stepMs;
     const nums = [...eclipticState(body, ms), ...eclipticVelocity(body, ms)].map((x) => x.toExponential(15));
-    lines.push(`${(ms / 86400000 + 2440587.5).toFixed(9)}, A.D. ${new Date(ms).toISOString()}, ${nums.join(", ")},`);
+    const t = Astronomy.MakeTime(new Date(ms));
+    const tdbMs = ms + (t.tt - t.ut) * 86400000;
+    lines.push(`${(tdbMs / 86400000 + 2440587.5).toFixed(9)}, A.D. ${new Date(ms).toISOString()}, ${nums.join(", ")},`);
   }
   lines.push("$$EOE");
   return lines.join("\n");
