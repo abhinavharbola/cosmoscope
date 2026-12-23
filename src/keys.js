@@ -67,3 +67,5 @@ export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, view
     if (e.key === " " && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON") e.preventDefault();
   });
 }
+
+

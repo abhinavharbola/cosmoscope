@@ -85,6 +85,7 @@ function normalizeEntry(id, raw) {
   if (!t || !p || !v || t[0] !== 0) return null;
   for (let i = 1; i < n; i++) if (!(t[i] > t[i - 1])) return null;
   const trail = typeof raw.trailDays === "number" && Number.isFinite(raw.trailDays) && raw.trailDays > 0 ? raw.trailDays : null;
+  const got = typeof raw.retrieved === "string" ? Date.parse(raw.retrieved) : NaN;
   const err = typeof raw.errorAU === "number" && Number.isFinite(raw.errorAU) && raw.errorAU >= 0 ? raw.errorAU : null;
   return {
     id,
@@ -98,6 +99,7 @@ function normalizeEntry(id, raw) {
     t,
     p,
     v,
+    retrieved: Number.isFinite(got) ? got : null,
     trailDays: trail,
     errorAU: err,
   };
@@ -249,3 +251,5 @@ export function groupByKind(objects) {
   }
   return out;
 }
+
+

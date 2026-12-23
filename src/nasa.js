@@ -126,3 +126,5 @@ export function loadFlares() {
     return { count: rows.length, latest: rows[0] || null };
   });
 }
+
+

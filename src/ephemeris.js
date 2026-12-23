@@ -86,14 +86,13 @@ export function moonOffset(id, ms) {
   return hit;
 }
 
-export function greenwichRaRad(ms) {
+export function earthAxis(ms) {
   const time = Astronomy.MakeTime(new Date(ms));
   const theta = (Astronomy.SiderealTime(time) * 15 * Math.PI) / 180;
-  const v = Astronomy.RotateVector(
-    Astronomy.Rotation_EQD_EQJ(time),
-    new Astronomy.Vector(Math.cos(theta), Math.sin(theta), 0, time)
-  );
-  return Math.atan2(v.y, v.x);
+  const toJ2000 = Astronomy.Rotation_EQD_EQJ(time);
+  const pole = Astronomy.RotateVector(toJ2000, new Astronomy.Vector(0, 0, 1, time));
+  const greenwich = Astronomy.RotateVector(toJ2000, new Astronomy.Vector(Math.cos(theta), Math.sin(theta), 0, time));
+  return { pole: toThree(pole), greenwich: toThree(greenwich) };
 }
 
 export function orbitalPeriodDays(bodyId) {
@@ -125,3 +124,5 @@ export function distanceAU(p) {
 export function separationAU(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
+
+

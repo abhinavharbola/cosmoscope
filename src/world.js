@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { SUN, PLANETS, MOONS, AU_KM, C_AU_S, POLES } from "./data.js";
-import { helioPosition, moonOffset, orbitSamples, orbitalPeriodDays, greenwichRaRad, poleVector, distanceAU } from "./ephemeris.js";
+import { helioPosition, moonOffset, orbitSamples, orbitalPeriodDays, earthAxis, poleVector, distanceAU } from "./ephemeris.js";
 import { orbitWindowStart } from "./timeutil.js";
-import { moonSpinAngle, nodeOffset, primeMeridianRad } from "./frame.js";
+import { moonSpinAngle, nodeOffset, primeMeridianRad, rotateByInverse } from "./frame.js";
 import { buildMaps, sunMap, ringTexture, glowTexture, loadManifest, loadSurface, disposeMaps } from "./textures.js";
 import { TIERS, BASE_TIER, availableTiers, surfaceKey } from "./texmanifest.js";
 import { createSky } from "./sky.js";
@@ -684,7 +684,11 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       updateEclipseUniforms(eclipseUniforms, [sunRel.x, sunRel.y, sunRel.z], earthRel, moonRel, state.trueScale);
     }
 
-    const earthSpin = greenwichRaRad(simMs);
+    const earthBody = bodies.Earth;
+    const axis = earthAxis(simMs);
+    earthBody.tilt.quaternion.setFromUnitVectors(UP, tmp.set(axis.pole[0], axis.pole[1], axis.pole[2]));
+    const gwLocal = rotateByInverse(earthBody.tilt.quaternion, axis.greenwich);
+    const earthSpin = Math.atan2(-gwLocal[2], gwLocal[0]);
     const shellScale = state.trueScale ? 1.02 : 1.05;
     const camLen = camera.position.length();
     const fadeId = bodies[state.focus]?.data.parent || state.focus;
@@ -1047,3 +1051,5 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     pulse,
   };
 }
+
+

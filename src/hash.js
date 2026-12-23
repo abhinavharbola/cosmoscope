@@ -67,3 +67,5 @@ export function buildHash(focus, scale, ms, nowMs, flags = {}) {
   }
   return p.toString().replace(/%3A/g, ":");
 }
+
+

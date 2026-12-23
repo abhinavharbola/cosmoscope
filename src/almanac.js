@@ -97,3 +97,5 @@ export function almanac(ms) {
   out.nextLunar = packEclipse(nextLunarEclipse(ms));
   return out;
 }
+
+

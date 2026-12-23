@@ -115,3 +115,5 @@ export function createDock({ world, focusOn, viewCtl }) {
 
   return { renderClock, renderAlmanac, renderDock };
 }
+
+

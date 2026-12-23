@@ -174,3 +174,5 @@ export function createTours({ goTo, closeMenus }) {
 
   return { start, stop, next, prev, isActive: () => tour !== null };
 }
+
+

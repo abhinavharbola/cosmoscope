@@ -14,3 +14,5 @@ export function orbitWindowStart(startMs, periodDays) {
   const ideal = startMs - span / 2;
   return Math.min(Math.max(ideal, MIN_MS), MAX_MS - span);
 }
+
+

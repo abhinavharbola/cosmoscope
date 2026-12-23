@@ -74,3 +74,5 @@ export function jumpNow() {
 export function isLive() {
   return !sim.paused && sim.direction > 0 && sim.scale < 1.05 && Math.abs(sim.ms - Date.now()) < 3000;
 }
+
+

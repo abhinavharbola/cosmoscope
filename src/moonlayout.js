@@ -22,3 +22,5 @@ export function moonDisplayDistance(moon, parent, trueLen, trueScale) {
   const t = sys.moons.length === 1 ? 1 : (moon.semiMajorAU - sys.aMin) / (sys.aMax - sys.aMin);
   return baseR + t * (outerR - baseR);
 }
+
+

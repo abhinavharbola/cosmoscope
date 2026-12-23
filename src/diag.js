@@ -31,3 +31,5 @@ export function createDiag(world) {
 
   return { render, toggle, isOn: () => on, setFps: (v) => (fps = v) };
 }
+
+

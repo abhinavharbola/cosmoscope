@@ -209,3 +209,5 @@ export function patchShadow(mat, nightUniform, eclipse) {
     }
   };
 }
+
+

@@ -1,4 +1,4 @@
-import { AU_KM, C_AU_S, BODIES as ALL, SOURCE_FACTS, SOURCE_POSITIONS } from "./data.js";
+import { AU_KM, C_AU_S, PLANET_MODEL_ERROR_KM, BODIES as ALL, SOURCE_FACTS, SOURCE_POSITIONS } from "./data.js";
 import { distanceAU, separationAU, moonOffset } from "./ephemeris.js";
 import { esc } from "./escape.js";
 import { formatDuration, fmtNum, fmtCeil, formatAU, formatGravity, formatMass, shortDate } from "./format.js";
@@ -48,7 +48,7 @@ export function createPlate(world) {
     const cr = world.craft[id];
     if (!cr) return;
     const src = world.state.missionSource || DEFAULT_SOURCE;
-    const gen = world.state.missionGenerated;
+    const gen = cr.data.retrieved ?? world.state.missionGenerated;
     setHTML(
       $("plate-src"),
       `<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.name)}</a>${gen ? `, retrieved ${esc(shortDate(gen))}` : ""}. ` +
@@ -79,9 +79,13 @@ export function createPlate(world) {
     out("live-sun", `${formatAU(sunAU)} AU`);
     out("live-earth", `${formatAU(earthAU)} AU`);
     out("live-speed", `${fmtNum(cr.track.speedKmS(sim.ms), 4)} km/s`);
+    const approx =
+      earthAU * AU_KM < 20 * PLANET_MODEL_ERROR_KM
+        ? ` Earth's modelled position is good to about ${fmtNum(Math.round(PLANET_MODEL_ERROR_KM / 1000) * 1000)} km, so this distance is approximate.`
+        : "";
     setText(
       $("plate-light"),
-      `Sunlight takes ${formatDuration(sunAU / C_AU_S)} to arrive. A signal to Earth takes ${formatDuration(earthAU / C_AU_S)}.`
+      `Sunlight takes ${formatDuration(sunAU / C_AU_S)} to arrive. A signal to Earth takes ${formatDuration(earthAU / C_AU_S)}.${approx}`
     );
   }
 
@@ -226,3 +230,5 @@ export function createPlate(world) {
 
   return { renderPlate, renderSource, renderCraftSource, updateLive };
 }
+
+

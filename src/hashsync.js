@@ -70,3 +70,5 @@ export function createHashSync({ world, focusOn, viewCtl }) {
 
   return { start, write, applyView, pending: () => pending, clearPending: () => (pending = null) };
 }
+
+

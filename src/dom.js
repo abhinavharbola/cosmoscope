@@ -15,3 +15,5 @@ export function setHTML(el, html) {
   textCache.set(el, html);
   el.innerHTML = html;
 }
+
+

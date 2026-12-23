@@ -4,3 +4,5 @@ export function crossingSeconds(prevElapsed, elapsed, prevDistance, distance, sp
   const frac = f1 - f0 > 0 ? Math.min(1, Math.max(0, -f0 / (f1 - f0))) : 1;
   return prevElapsed + frac * (elapsed - prevElapsed);
 }
+
+

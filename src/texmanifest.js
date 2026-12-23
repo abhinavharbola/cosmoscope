@@ -92,3 +92,5 @@ export function surfaceKey(entry, wanted) {
 export function availableTiers(manifest) {
   return TIERS.filter((t) => Object.values(manifest).some((e) => e.tiers[t] && e.tiers[t].map));
 }
+
+

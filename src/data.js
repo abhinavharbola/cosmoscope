@@ -1,6 +1,7 @@
 export const AU_KM = 149597870.7;
 export const C_KM_S = 299792.458;
 export const C_AU_S = C_KM_S / AU_KM;
+export const PLANET_MODEL_ERROR_KM = AU_KM * Math.tan(Math.PI / 10800);
 
 export const SOURCE_FACTS = {
   name: "NASA NSSDC Planetary Fact Sheet",
@@ -538,3 +539,5 @@ export const MOMENTS = [
   { label: "Total solar eclipse, USA", iso: "2024-04-08T18:17:16Z", focus: "Earth", scale: 30, eclipse: true },
   { label: "Total solar eclipse, Luxor", iso: "2027-08-02T10:06:41Z", focus: "Earth", scale: 30, eclipse: true },
 ];
+
+
