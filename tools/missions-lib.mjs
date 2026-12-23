@@ -170,7 +170,7 @@ export function thinToCap(dense, tolAU, maxSamples) {
   throw new Error(`could not reduce below ${maxSamples} samples`);
 }
 
-export function encodeObject(cfg, dense, thinned, target) {
+export function encodeObject(cfg, dense, thinned, target, retrieved = null) {
   const ix = thinned.indices;
   const epochMs = dense.ms[ix[0]];
   const t = ix.map((i) => Math.round((dense.ms[i] - epochMs) / 1000));
@@ -193,6 +193,7 @@ export function encodeObject(cfg, dense, thinned, target) {
     errorAU: Math.ceil((thinned.maxErrAU + QUANTIZATION_AU) * 1e10) / 1e10,
   };
   if (target) out.target = target;
+  if (retrieved) out.retrieved = retrieved;
   if (cfg.color) out.color = cfg.color;
   if (cfg.launch) out.launch = cfg.launch;
   if (cfg.facts) out.facts = cfg.facts;
@@ -219,3 +220,5 @@ export function emptyCatalog() {
 export function describeError(errorAU) {
   return `${Math.ceil(errorAU * AU_KM).toLocaleString("en-US")} km`;
 }
+
+

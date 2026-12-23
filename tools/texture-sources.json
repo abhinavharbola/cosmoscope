@@ -1,30 +1,21 @@
 {
   "Earth": {
-    "credit": "NASA Earth Observatory and Three.js example textures",
-    "license": "Public domain for NASA assets; see Three.js asset attribution for fallback assets",
+    "credit": "NASA Earth Observatory",
+    "license": "Public domain",
     "url": "https://visibleearth.nasa.gov/",
     "centerLon": 0,
     "slots": {
       "map": {
         "product": "Blue Marble Earth texture",
-        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73909/world.topo.bathy.200412.3x21600x10800.jpg",
-        "fallbacks": [
-          "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_day_4096.jpg"
-        ]
+        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73909/world.topo.bathy.200412.3x21600x10800.jpg"
       },
       "lights": {
         "product": "Earth night lights texture",
-        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/79000/79765/dnb_land_ocean_ice.2012.13500x6750.jpg",
-        "fallbacks": [
-          "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_lights_2048.png"
-        ]
+        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/79000/79765/dnb_land_ocean_ice.2012.13500x6750.jpg"
       },
       "cloudMask": {
         "product": "Earth cloud opacity mask",
-        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg",
-        "fallbacks": [
-          "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_clouds_1024.png"
-        ]
+        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg"
       }
     }
   },
@@ -82,7 +73,7 @@
     "centerLon": 0,
     "slots": {
       "map": {
-        "product": "Venus Magellan global C3-MDIR mosaic, 4.6 km",
+        "product": "Venus Magellan Global C3-MDIR Synthetic Color Mosaic 4641m",
         "url": null
       }
     }
@@ -92,7 +83,7 @@
     "license": "Public domain",
     "note": "The hemisphere New Horizons did not image at high resolution is low detail.",
     "url": "https://astrogeology.usgs.gov/",
-    "centerLon": 0,
+    "centerLon": 180,
     "slots": {
       "map": {
         "product": "Pluto New Horizons LORRI-MVIC global mosaic, 300 m",

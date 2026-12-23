@@ -15,15 +15,11 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
+import { WIDTH, usableSources, unpinned, fitsTier } from "./texture-lib.mjs";
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const texDir = path.join(root, "textures");
 const originals = path.join(root, "out", "originals");
-
-const WIDTH = {
-  "2k": 2048,
-  "4k": 4096,
-  "8k": 8192
-};
 
 const MASKS = new Set(["bump", "rough", "cloudMask"]);
 const EXTS = [".tif", ".tiff", ".jpg", ".jpeg", ".png"];
@@ -96,6 +92,15 @@ const sources = JSON.parse(
   )
 );
 
+if (requireSha) {
+  const missing = unpinned(sources, only);
+
+  if (missing.length) {
+    console.error(`--require-sha is set but no sha256 is pinned for: ${missing.join(", ")}`);
+    process.exit(2);
+  }
+}
+
 const exists = (file) =>
   stat(file).then(
     () => true,
@@ -116,29 +121,22 @@ async function findOriginal(base) {
   return hit ? path.join(originals, hit) : null;
 }
 
-async function verify(file, spec) {
-  if (!spec.sha256) {
-    if (requireSha) {
-      await rm(file, { force: true });
+const sha256 = async (file) =>
+  createHash("sha256").update(await readFile(file)).digest("hex");
 
-      throw new Error(
-        `no sha256 pinned for ${spec.product} and --require-sha is set`
-      );
-    }
-
+async function verify(file, source, spec) {
+  if (!source.sha256) {
     console.warn(`  warning: no sha256 pinned for ${spec.product}`);
     return;
   }
 
-  const got = createHash("sha256")
-    .update(await readFile(file))
-    .digest("hex");
+  const got = await sha256(file);
 
-  if (got !== String(spec.sha256).toLowerCase()) {
+  if (got !== source.sha256) {
     await rm(file, { force: true });
 
     throw new Error(
-      `sha256 mismatch for ${spec.product}: expected ${spec.sha256}, got ${got}`
+      `sha256 mismatch for ${spec.product}: expected ${source.sha256}, got ${got}`
     );
   }
 }
@@ -188,24 +186,22 @@ async function download(url, base) {
 
 async function acquire(id, slot, spec) {
   const base = `${id}_${slot}`;
+  const candidates = usableSources(spec, requireSha);
 
-  const cached = force
-    ? null
-    : await findOriginal(base);
+  const cached = force ? null : await findOriginal(base);
 
   if (cached) {
-    console.log(`  using cached ${path.basename(cached)}`);
-    return cached;
+    const pins = new Set(candidates.map((c) => c.sha256).filter(Boolean));
+
+    if (!requireSha || pins.has(await sha256(cached))) {
+      console.log(`  using cached ${path.basename(cached)}`);
+      return cached;
+    }
+
+    await rm(cached, { force: true });
   }
 
-  const urls = [
-    ...new Set([
-      spec.url,
-      ...(spec.fallbacks ?? [])
-    ].filter(Boolean))
-  ];
-
-  if (!urls.length) {
+  if (!candidates.length) {
     throw new Error(
       `No download URL. Get "${spec.product}" and save it as out/originals/${base}.tif, .jpg or .png`
     );
@@ -213,53 +209,35 @@ async function acquire(id, slot, spec) {
 
   const errors = [];
 
-  for (const url of urls) {
+  for (const source of candidates) {
     for (let attempt = 1; attempt <= retries; attempt++) {
-      console.log(
-        `  downloading ${url}${
-          attempt > 1
-            ? ` (attempt ${attempt}/${retries})`
-            : ""
-        }`
-      );
+      console.log(`  downloading ${source.url}${attempt > 1 ? ` (attempt ${attempt}/${retries})` : ""}`);
 
       let file;
 
       try {
-        file = await download(url, base);
-
-        await verify(file, spec);
-
+        file = await download(source.url, base);
+        await verify(file, source, spec);
         return file;
       } catch (error) {
-        if (file) {
-          await rm(file, { force: true });
-        }
+        if (file) await rm(file, { force: true });
 
         const message =
-          error.name === "TimeoutError" ||
-          error.name === "AbortError"
+          error.name === "TimeoutError" || error.name === "AbortError"
             ? `timed out after ${timeoutMs} ms`
             : error.message;
 
-        errors.push(`${url}: ${message}`);
-
+        errors.push(`${source.url}: ${message}`);
         console.warn(`  source failed: ${message}`);
 
         if (attempt < retries) {
-          const delay = 750 * (2 ** (attempt - 1));
-
-          await new Promise((resolve) =>
-            setTimeout(resolve, delay)
-          );
+          await new Promise((resolve) => setTimeout(resolve, 750 * 2 ** (attempt - 1)));
         }
       }
     }
   }
 
-  throw new Error(
-    `all ${urls.length} source(s) failed after ${retries} attempt(s): ${errors.join(" | ")}`
-  );
+  throw new Error(`all ${candidates.length} source(s) failed after ${retries} attempt(s): ${errors.join(" | ")}`);
 }
 
 async function convert(sharp, file, id, slot, wanted) {
@@ -280,7 +258,7 @@ async function convert(sharp, file, id, slot, wanted) {
   for (const tier of wanted) {
     const w = WIDTH[tier];
 
-    if (meta.width < w * 0.9 && slot !== "cloudMask") {
+    if (!fitsTier(meta.width, tier)) {
       console.log(
         `  ${id} ${slot} ${tier}: skipped, source is only ${meta.width} px wide`
       );
@@ -442,3 +420,5 @@ if (failures.length) {
 
   process.exitCode = 1;
 }
+
+

@@ -35,3 +35,5 @@ for (const id of ids) {
 
 if (bad) process.exit(1);
 console.log(`texture manifest ok: ${ids.length} bodies`);
+
+

@@ -6,6 +6,7 @@ const META = '<meta name="nasa-proxy" content="">';
 export function injectProxy(html, rawUrl) {
   const url = new URL(rawUrl);
   if (url.protocol !== "https:") throw new Error("NASA_PROXY_URL must be an https URL");
+  if (url.search || url.hash || url.username || url.password) throw new Error("NASA_PROXY_URL must not contain credentials, a query or a fragment");
   const clean = url.href.replace(/\/+$/, "");
   const attr = clean.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   if (!html.includes(META)) throw new Error("proxy meta tag not found");
@@ -27,3 +28,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   writeFileSync(file, injectProxy(readFileSync(file, "utf8"), proxy));
 }
+
+

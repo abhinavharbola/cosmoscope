@@ -44,3 +44,5 @@ export function encodePng(width, height, rgba) {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
+
+

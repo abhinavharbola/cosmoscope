@@ -20,6 +20,7 @@ const DEFAULT_OUT = "data/missions.json";
 const DEFAULT_MAX_KB = 1000;
 const PAUSE_MS = 400;
 const RETRIES = 3;
+const EXPIRY_WARN_MS = 365 * 86400000;
 
 function parseArgs(argv) {
   const out = { only: null, config: DEFAULT_CONFIG, out: DEFAULT_OUT, maxKb: DEFAULT_MAX_KB, dry: false };
@@ -82,7 +83,8 @@ export async function bakeObject(cfg, fetchImpl = fetch, pause = PAUSE_MS) {
   }
   const dense = densify(plan.chunks, parsed);
   const thinned = thinToCap(dense, cfg.tolAU, cfg.maxSamples);
-  return { entry: encodeObject(cfg, dense, thinned, target), dense: dense.n, kept: thinned.indices.length, tolAU: thinned.tolAU, target };
+  const retrieved = `${new Date().toISOString().slice(0, 19)}Z`;
+  return { entry: encodeObject(cfg, dense, thinned, target, retrieved), dense: dense.n, kept: thinned.indices.length, tolAU: thinned.tolAU, target };
 }
 
 async function readJson(file, fallback) {
@@ -120,6 +122,7 @@ export async function main(argv) {
       const r = await bakeObject(o);
       catalog.objects[o.id] = r.entry;
       console.log(`${r.kept} samples, tolerance ${r.tolAU.toExponential(2)} AU, max error ${describeError(r.entry.errorAU)}${r.target ? `, target "${r.target}"` : ""}`);
+      if (Date.parse(`${o.to}T00:00:00Z`) - Date.now() < EXPIRY_WARN_MS) console.warn(`  warning: ${o.id} data ends ${o.to}, less than a year away. Extend "to" in the config.`);
     } catch (err) {
       failures.push(o.id);
       console.log(`FAILED\n${err.message}`);
@@ -129,7 +132,7 @@ export async function main(argv) {
   const ordered = {};
   for (const o of cfg.objects) if (catalog.objects[o.id]) ordered[o.id] = catalog.objects[o.id];
   catalog.objects = ordered;
-  catalog.generated = new Date().toISOString().slice(0, 19) + "Z";
+  catalog.generated = `${new Date().toISOString().slice(0, 19)}Z`;
 
   const body = serializeCatalog(catalog);
   const kb = Buffer.byteLength(body) / 1024;
@@ -152,3 +155,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   });
 }
+
+

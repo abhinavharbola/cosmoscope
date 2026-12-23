@@ -151,3 +151,5 @@ class StubCanvas {
 export function installCanvas() {
   globalThis.document = { createElement: () => new StubCanvas() };
 }
+
+
