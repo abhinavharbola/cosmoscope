@@ -100,3 +100,5 @@ test("without a catalog the app still starts and shows no mission controls", asy
   await expect(page.locator("#btn-missions")).toBeHidden();
   expect(problems).toEqual([]);
 });
+
+

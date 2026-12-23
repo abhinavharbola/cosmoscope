@@ -21,3 +21,5 @@ test("chunked sky painting is identical to the synchronous painter and yields", 
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff += 1;
   assert.equal(diff, 0);
 });
+
+

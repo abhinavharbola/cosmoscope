@@ -60,3 +60,5 @@ test("a search that starts a few hours before the peak still returns that eclips
   const e = nextSolarEclipse(peak + 1000 - 3 * 3600000);
   assert.ok(Math.abs(e.ms - peak) < 60000);
 });
+
+

@@ -101,3 +101,5 @@ test("earth node offset places the prime meridian at the sidereal angle", () => 
   const ra = (Math.atan2(-meridian[2] * Math.cos(23.4392911 * D) - meridian[1] * Math.sin(23.4392911 * D), meridian[0]) / D + 360) % 360;
   assert.ok(Math.abs(ra - 280.46) < 0.6, String(ra));
 });
+
+

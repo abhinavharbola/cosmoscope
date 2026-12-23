@@ -62,3 +62,5 @@ export async function centerStats(page, buffer) {
 export async function settled(page) {
   await page.waitForFunction(() => document.body.getAttribute("data-flying") === "0", null, { timeout: 30000 });
 }
+
+

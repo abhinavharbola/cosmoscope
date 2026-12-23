@@ -108,3 +108,5 @@ test("malformed or out of range camera views are rejected", () => {
   assert.deepEqual(parseHash("#v=-180_-90_-8", valid).view, { az: -180, el: -90, logDist: -8 });
   assert.deepEqual(parseHash("#v=180_90_3", valid).view, { az: 180, el: 90, logDist: 3 });
 });
+
+

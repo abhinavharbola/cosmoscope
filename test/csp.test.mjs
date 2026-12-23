@@ -18,9 +18,14 @@ test("index.html has no other inline script", () => {
 });
 
 test("proxy injection escapes the url, extends the CSP and rejects non-https", () => {
-  const out = injectProxy(html, "https://p.example/path?a=1&b=2|x/");
-  assert.ok(out.includes('content="https://p.example/path?a=1&amp;b=2|x"'));
+  const out = injectProxy(html, "https://p.example/a&b/");
+  assert.ok(out.includes('content="https://p.example/a&amp;b"'));
   assert.ok(/connect-src [^;]*https:\/\/p\.example/.test(out));
   assert.throws(() => injectProxy(html, "http://p.example"));
+  for (const bad of ["https://p.example/?a=1", "https://p.example/#x", "https://u:p@p.example"]) {
+    assert.throws(() => injectProxy(html, bad), /credentials, a query or a fragment/);
+  }
   assert.throws(() => injectProxy("<html></html>", "https://p.example"));
 });
+
+

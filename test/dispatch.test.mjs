@@ -79,3 +79,5 @@ test("a failed first load is retried when the panel is reopened", async () => {
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(els.badge.textContent, "0");
 });
+
+

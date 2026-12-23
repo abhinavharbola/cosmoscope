@@ -47,3 +47,5 @@ test("fmtCeil never rounds an error bound down", () => {
   assert.equal(fmtCeil(0, 2), "0");
   assert.equal(fmtCeil(null, 2), "n/a");
 });
+
+

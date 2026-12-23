@@ -29,3 +29,5 @@ test("storage helpers round trip when localStorage exists", async () => {
   assert.equal(s.readStore("k"), null);
   delete globalThis.localStorage;
 });
+
+

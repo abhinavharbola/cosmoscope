@@ -79,3 +79,5 @@ export function buildFixtureText(body = "Mars", cfg = testConfig()) {
 export function buildFixtureCatalog(body = "Mars", cfg = testConfig()) {
   return parseCatalog(JSON.parse(buildFixtureText(body, cfg)));
 }
+
+

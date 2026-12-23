@@ -35,3 +35,5 @@ test("every tour stop names a built in focus, has text and a legal scale and dat
 test("a tour starts from a known time so a stale clock cannot strand it", () => {
   for (const t of TOURS) assert.ok(t.steps[0].when, t.id);
 });
+
+

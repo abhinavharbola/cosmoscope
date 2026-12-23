@@ -344,3 +344,16 @@ test("the recorded error is never smaller than the measured one", () => {
   const t = thinToCap(dense, cfg.tolAU, cfg.maxSamples);
   assert.ok(encodeObject(cfg, dense, t, null).errorAU >= t.maxErrAU);
 });
+
+
+
+test("each baked object records its own retrieval time, which survives parsing", async () => {
+  const cfg = testConfig();
+  const { fetchImpl } = fakeHorizons("Mars");
+  const { entry } = await bakeObject(cfg, fetchImpl, 0);
+  assert.match(entry.retrieved, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  const catalog = parseCatalog({ version: 1, objects: { [cfg.id]: entry } });
+  assert.equal(catalog.objects[cfg.id].retrieved, Date.parse(entry.retrieved));
+  const bare = parseCatalog({ version: 1, objects: { [cfg.id]: { ...entry, retrieved: "garbage" } } });
+  assert.equal(bare.objects[cfg.id].retrieved, null);
+});

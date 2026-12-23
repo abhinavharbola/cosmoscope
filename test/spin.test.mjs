@@ -33,3 +33,5 @@ test("bodies without a true angle keep their last angle when not fast", () => {
   const spin = createSpin();
   assert.equal(stepSpin(spin, null, 0.01, 1, 0.016), 0);
 });
+
+

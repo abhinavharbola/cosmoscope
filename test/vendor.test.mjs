@@ -27,3 +27,5 @@ test("app modules resolve through the import map to the vendored files", async (
   const { OrbitControls } = await import("three/addons/controls/OrbitControls.js");
   assert.equal(typeof OrbitControls, "function");
 });
+
+

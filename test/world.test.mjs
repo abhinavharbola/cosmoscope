@@ -261,3 +261,5 @@ test("an out of range camera distance is clamped instead of rejected", () => {
   world.setView({ az: 0, el: 0, logDist: -8 });
   assert.ok(world.getView().logDist > -8);
 });
+
+

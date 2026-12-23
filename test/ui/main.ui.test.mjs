@@ -285,6 +285,19 @@ test("a craft plate shows live rows, hides the size meter and restores it for a 
   assert.equal($("plate-name").textContent, "Mars");
 });
 
+test("a craft closer to Earth than the planet model can resolve says the distance is approximate", () => {
+  w.document.querySelector("#index .body-row.craft").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  settle(40);
+  assert.ok(!$("plate-light").textContent.includes("approximate"));
+  const probe = stub.craftRef.StubProbe;
+  const earth = stub.bodiesRef.Earth.pos;
+  const far = probe.pos;
+  probe.pos = [earth[0] + 1e-4, earth[1], earth[2]];
+  settle(40);
+  assert.ok($("plate-light").textContent.includes("good to about 44,000 km"), $("plate-light").textContent);
+  probe.pos = far;
+});
+
 test("outside its data window a craft says so instead of showing stale numbers", () => {
   w.document.querySelector("#index .body-row.craft").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   stub.craftControl.active = false;
@@ -428,3 +441,5 @@ test("the camera view is restored from the hash and written back to it", async (
   frame(1100);
   assert.match(w.location.hash, /v=10_20_0\.5/);
 });
+
+

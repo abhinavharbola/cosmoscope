@@ -18,6 +18,8 @@ export const craftControl = { active: true };
 export const moonCount = MOONS.length;
 
 export let state = null;
+export let craftRef = null;
+export let bodiesRef = null;
 
 export const calls = { emit: 0, stop: 0, focus: [], trueScale: [], view: [] };
 
@@ -44,6 +46,8 @@ export function createWorld() {
     textureQuality: "2k",
   };
   const craft = Object.create(null);
+  craftRef = craft;
+  bodiesRef = bodies;
   let pulse = false;
   return {
     state,
@@ -104,3 +108,5 @@ export function createWorld() {
     diagnostics: () => ({ gpu: "x", calls: 0, triangles: 0, degraded: false, textureMs: 1 }),
   };
 }
+
+
