@@ -21,6 +21,7 @@ Positions are computed in your browser from an ephemeris and facts come from NAS
 13. [Troubleshooting](#troubleshooting)
 14. [Project layout](#project-layout)
 15. [Credits](#credits)
+16. [License](#license)
 
 ## Features
 
@@ -107,7 +108,7 @@ The deploy workflow passes `--require-sha`, so every Earth and Moon source needs
 
     sha256sum out/originals/*
 
-Copy each hash into the matching source in `tools/texture-sources.json` as `"sha256": "<hash>"`. Earth sources list fallback URLs. A fallback file has a different hash, so pin the hash of the file you actually want.
+Copy each hash into the matching source in `tools/texture-sources.json` as `"sha256": "<hash>"`. Each source is checked against its own hash. A `fallbacks` entry is either a URL or `{ "url": "...", "sha256": "..." }`. With `--require-sha` the tool fails before downloading anything if a slot has no pinned source, and ignores unpinned sources and cached files that do not match a pin.
 
 ## Step by step: spacecraft and small bodies
 
@@ -238,3 +239,9 @@ The URL updates as you explore. Copy it to share the same body, moment, speed an
 ## Credits
 
 Positions by [astronomy-engine](https://github.com/cosinekitty/astronomy). Planetary facts from the [NASA NSSDC Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Trajectories from [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/). Maps from NASA and USGS. Rendered with [Three.js](https://threejs.org). Full credits are in the app under View, About and credits, and in [docs/DATA.md](docs/DATA.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled fonts and libraries keep their own licenses.
+
+

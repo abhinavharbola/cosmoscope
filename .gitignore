@@ -2,3 +2,5 @@ node_modules/
 out/
 test-results/
 playwright-report/
+*.part
+.DS_Store
