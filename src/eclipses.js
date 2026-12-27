@@ -35,5 +35,3 @@ export const createLunarFinder = () => cachedFinder(Astronomy.SearchLunarEclipse
 
 export const nextSolarEclipse = createSolarFinder();
 export const nextLunarEclipse = createLunarFinder();
-
-

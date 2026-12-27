@@ -10,7 +10,7 @@ export const TOURS = [
         focus: "Overview",
         when: "now",
         scale: 86400,
-        text: "The whole system at today's date, with time running at one day per second. Orbits are drawn true, but planet sizes are exaggerated so you can see them.",
+        text: "One second here is one day in orbit. Select View to change the size of the planets.",
       },
       {
         focus: "Mercury",
@@ -128,7 +128,7 @@ export function createTours({ goTo, closeMenus }) {
 
   function show(i) {
     index = i;
-    goTo(tour.steps[i]);
+    goTo(tour.steps[i], "tour");
     render();
   }
 
@@ -174,5 +174,3 @@ export function createTours({ goTo, closeMenus }) {
 
   return { start, stop, next, prev, isActive: () => tour !== null };
 }
-
-

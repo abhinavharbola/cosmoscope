@@ -8,6 +8,7 @@ export function createMenus() {
 
   function close() {
     menus.forEach((m) => {
+      if (!m.pop.hidden && m.pop.contains(document.activeElement)) m.btn.focus();
       m.pop.hidden = true;
       m.btn.setAttribute("aria-expanded", "false");
     });
@@ -38,5 +39,3 @@ export function createMenus() {
 
   return { close, isOpen };
 }
-
-

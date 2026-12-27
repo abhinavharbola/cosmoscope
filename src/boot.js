@@ -7,7 +7,7 @@
     var box = document.createElement("div");
     var mark = document.createElement("div");
     mark.className = "intro-mark";
-    mark.textContent = "Cosmos";
+    mark.textContent = "Cosmoscope";
     var p = document.createElement("p");
     p.textContent = title;
     box.appendChild(mark);
@@ -22,7 +22,7 @@
     f.hidden = false;
   };
   function early(message) {
-    if (!window.cosmosReady) window.cosmosFatal("Cosmos failed to start.", message);
+    if (!window.cosmosReady) window.cosmosFatal("Cosmoscope failed to start.", message);
   }
   window.addEventListener("error", function (e) {
     if (e && e.filename && /^https?:/.test(location.protocol) && e.filename.indexOf(location.origin) !== 0) return;
@@ -51,5 +51,3 @@
     }
   }, 1000);
 })();
-
-

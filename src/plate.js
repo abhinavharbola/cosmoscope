@@ -1,5 +1,5 @@
 import { AU_KM, C_AU_S, PLANET_MODEL_ERROR_KM, BODIES as ALL, SOURCE_FACTS, SOURCE_POSITIONS } from "./data.js";
-import { distanceAU, separationAU, moonOffset } from "./ephemeris.js";
+import { distanceAU, separationAU } from "./ephemeris.js";
 import { esc } from "./escape.js";
 import { formatDuration, fmtNum, fmtCeil, formatAU, formatGravity, formatMass, shortDate } from "./format.js";
 import { KIND_LABEL, DEFAULT_SOURCE } from "./missions.js";
@@ -26,6 +26,7 @@ export function createPlate(world) {
     $("plate-name").textContent = d.name;
     $("plate-type").textContent = d.launch ? `${KIND_LABEL[d.kind]}, launched ${d.launch}` : KIND_LABEL[d.kind];
     plate.querySelector(".meter-wrap").hidden = true;
+    setText($("surface-status"), "Sampled trajectory");
     setText($("plate-light"), "");
     const rows = [
       row("Status", "", { id: "live-status" }),
@@ -35,7 +36,7 @@ export function createPlate(world) {
       row("Data window", `${shortDate(cr.track.startMs)} to ${shortDate(cr.track.endMs)}`, { extra: true }),
       row("Stored samples", String(cr.track.count), { extra: true }),
     ];
-    if (d.errorAU !== null) rows.push(row("Interpolation error", `under ${fmtCeil(d.errorAU * AU_KM, 2)} km`, { extra: true }));
+    if (d.errorAU !== null) rows.push(row("Sample error estimate", `${fmtCeil(d.errorAU * AU_KM, 2)} km`, { extra: true }));
     if (d.target) rows.push(row("Horizons target", esc(d.target), { extra: true }));
     rows.push(row("Position model", "Interpolated JPL trajectory", { extra: true }));
     $("plate-table").innerHTML = rows.join("");
@@ -65,6 +66,7 @@ export function createPlate(world) {
       const el = $(name);
       if (el) setText(el, text);
     };
+    $("track-jump").hidden = cr.active;
     if (!cr.active) {
       out("live-status", sim.ms < cr.track.startMs ? "Before the data window" : "After the data window");
       out("live-sun", "n/a");
@@ -90,6 +92,7 @@ export function createPlate(world) {
   }
 
   function renderPlate(id) {
+    $("track-jump").hidden = true;
     const plate = $("plate");
     if (has(world.craft, id)) {
       renderCraftPlate(id);
@@ -119,9 +122,9 @@ export function createPlate(world) {
     if (id !== "Sun") rows.push(row("Distance from Sun", "", { id: "live-sun" }));
     rows.push(row("Mean radius", `${fmtNum(d.radiusKm, 5)} km`));
     rows.push(row("Surface gravity", `${formatGravity(d.gravity)} m/s<sup>2</sup>`));
-    rows.push(row("Rotation", `${fmtNum(Math.abs(d.rotationHours))} h${d.rotationHours < 0 ? " retrograde" : ""}`));
-    rows.push(row("Temperature", d.tempLabel));
-    if (d.moons !== null && d.moons !== undefined) rows.push(row("Known moons", String(d.moons)));
+    rows.push(row("Rotation", `${fmtNum(Math.abs(d.rotationHours))} h${d.rotationHours < 0 ? " retrograde" : ""}`, { extra: true }));
+    rows.push(row("Temperature", d.tempLabel, { extra: true }));
+    if (d.moons !== null && d.moons !== undefined) rows.push(row("Known moons", String(d.moons), { extra: true }));
 
     if (id !== "Sun" && id !== "Earth") rows.push(row("Distance from Earth", "", { id: "live-earth", extra: true }));
     rows.push(row("Mass", formatMass(d.massE24), { extra: true }));
@@ -146,6 +149,7 @@ export function createPlate(world) {
 
   function applyMore() {
     $("plate").classList.toggle("more", plateMore);
+    $("plate-more").setAttribute("aria-expanded", String(plateMore));
     $("plate-more").textContent = plateMore ? "Less data" : "More data";
   }
 
@@ -168,6 +172,8 @@ export function createPlate(world) {
   }
 
   function renderSource(id) {
+    const surface = world.state.surfaces[id];
+    setText($("surface-status"), surface ? surface.tier + " map" : world.state.textureMs === null ? "Loading surface" : "Generated surface");
     setHTML(
       $("plate-src"),
       `<a href="${SOURCE_FACTS.url}" target="_blank" rel="noopener">NASA NSSDC</a>, ${SOURCE_FACTS.version}. ` +
@@ -195,14 +201,7 @@ export function createPlate(world) {
     const bodies = world.bodies;
     const sunEl = $("live-sun");
     const earthEl = $("live-earth");
-    const centerId = d.parent || id;
-    const centerBody = bodies[centerId];
-    if (!centerBody) return;
-    let bodyPos = centerBody.pos;
-    if (d.parent) {
-      const moonOff = moonOffset(id, sim.ms);
-      bodyPos = [centerBody.pos[0] + moonOff[0], centerBody.pos[1] + moonOff[1], centerBody.pos[2] + moonOff[2]];
-    }
+    const bodyPos = bodies[id].physical || bodies[id].pos;
     const sunAU = distanceAU(bodyPos);
     if (sunEl) setText(sunEl, `${formatAU(sunAU)} AU`);
     let lightText = `Sunlight takes ${formatDuration(sunAU / C_AU_S)} to arrive.`;
@@ -230,5 +229,3 @@ export function createPlate(world) {
 
   return { renderPlate, renderSource, renderCraftSource, updateLive };
 }
-
-

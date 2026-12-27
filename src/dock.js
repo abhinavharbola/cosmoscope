@@ -1,5 +1,5 @@
 import { $, setText, setHTML } from "./dom.js";
-import { sim, PRESETS, sliderToScale, setScale, nearestPreset, togglePause, toggleReverse, jumpNow, isLive } from "./sim.js";
+import { sim, PRESETS, sliderToScale, setScale, scaleToSlider, nearestPreset, togglePause, toggleReverse, isLive } from "./sim.js";
 import { createClock, formatRate, formatOffset, formatDuration } from "./format.js";
 import { inputDate, parseInputDate } from "./dates.js";
 import { almanac } from "./almanac.js";
@@ -11,7 +11,7 @@ const ICON = {
   reverse: '<svg viewBox="0 0 14 14"><path d="M11 1.5v11L2 7z"/></svg>',
 };
 
-export function createDock({ world, focusOn, viewCtl }) {
+export function createDock({ world, focusOn, viewCtl, onTimeJump }) {
   const clock = createClock();
 
   const presetButtons = PRESETS.map(([label, s]) => {
@@ -23,24 +23,25 @@ export function createDock({ world, focusOn, viewCtl }) {
   });
 
   $("scale").addEventListener("input", (e) => {
-    sim.scale = sliderToScale(parseFloat(e.target.value));
+    setScale(sliderToScale(parseFloat(e.target.value)));
   });
 
   $("btn-reverse").innerHTML = ICON.reverse;
   $("btn-play").addEventListener("click", togglePause);
   $("btn-reverse").addEventListener("click", toggleReverse);
-  $("btn-now").addEventListener("click", jumpNow);
+  $("btn-now").addEventListener("click", () => onTimeJump());
   $("wordmark").addEventListener("click", () => focusOn("Overview"));
 
   $("clock").addEventListener("click", () => {
     sim.tz = sim.tz === "local" ? "utc" : "local";
     writeStore("cosmos_tz", sim.tz);
     renderClock();
+    renderAlmanac();
   });
 
   $("date-input").addEventListener("change", (e) => {
     const ms = parseInputDate(e.target.value, sim.tz);
-    if (Number.isFinite(ms)) sim.ms = ms;
+    if (Number.isFinite(ms)) onTimeJump(ms);
   });
 
   const toggles = {
@@ -75,7 +76,7 @@ export function createDock({ world, focusOn, viewCtl }) {
   }
 
   function renderAlmanac() {
-    const a = almanac(sim.ms);
+    const a = almanac(sim.ms, sim.tz);
     const rows = [["Earth", `${a.earthSunAU.toFixed(3)} AU, light ${formatDuration(a.earthSunLightSec)}`]];
     if (a.moonPhase) rows.push(["Moon", `${a.moonPhase}, ${Math.round(a.moonLit * 100)}%`]);
     if (a.nextSolar) rows.push(["Solar", `${a.nextSolar.kind}, ${a.nextSolar.date}`]);
@@ -87,15 +88,24 @@ export function createDock({ world, focusOn, viewCtl }) {
 
   function renderDock() {
     setText($("rate-readout"), sim.paused ? "Paused" : formatRate(sim.scale));
+    const scale = $("scale");
+    const slider = String(Math.round(scaleToSlider(sim.scale)));
+    if (scale.value !== slider) scale.value = slider;
+    const rate = formatRate(sim.scale);
+    if (scale.getAttribute("aria-valuetext") !== rate) scale.setAttribute("aria-valuetext", rate);
     const nearest = nearestPreset(sim.scale);
     const exact = Math.abs(Math.log(sim.scale / PRESETS[nearest][1])) < 0.03;
     presetButtons.forEach((b, i) => b.classList.toggle("on", exact && i === nearest));
     setHTML($("btn-play"), sim.paused ? ICON.play : ICON.pause);
     $("btn-reverse").classList.toggle("active", sim.direction < 0);
+    $("btn-reverse").setAttribute("aria-pressed", String(sim.direction < 0));
+    $("btn-play").setAttribute("aria-label", sim.paused ? "Play" : "Pause");
     const s = world.state;
+    setText($("size-mode"), s.trueScale ? "True scale" : "Exaggerated");
     const set = (el, on, label, value) => {
       setHTML(el, `<span>${label}</span><b>${value}</b>`);
       el.classList.toggle("on", on);
+      if (el !== toggles.quality) el.setAttribute("aria-pressed", String(on));
     };
     set(toggles.sizes, s.trueScale, "Planet size", s.trueScale ? "True scale" : "Exaggerated");
     set(toggles.orbits, s.showOrbits, "Orbit trails", s.showOrbits ? "On" : "Off");
@@ -113,7 +123,16 @@ export function createDock({ world, focusOn, viewCtl }) {
     }
   }
 
+  document.addEventListener("click", (event) => {
+    if (!$("mast").contains(event.target) && $("mast").classList.contains("show-almanac")) {
+      $("mast").classList.remove("show-almanac");
+      $("almanac-toggle").setAttribute("aria-expanded", "false");
+    }
+  }, true);
+  $("almanac-toggle").addEventListener("click", () => {
+    const open = $("mast").classList.toggle("show-almanac");
+    $("almanac-toggle").setAttribute("aria-expanded", String(open));
+    if (open) renderAlmanac();
+  });
   return { renderClock, renderAlmanac, renderDock };
 }
-
-

@@ -1,3 +1,4 @@
+import { validDay } from "./dates.js";
 import { MIN_MS, MAX_MS } from "./timeutil.js";
 
 export const SCALE_MIN = 1;
@@ -9,7 +10,7 @@ const VIEW = /^(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)$/;
 const ISO_STAMP = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
 function parseStamp(raw) {
-  if (!ISO_STAMP.test(raw)) return NaN;
+  if (!ISO_STAMP.test(raw) || !validDay(raw.slice(0, 10)) || raw.includes("T24:")) return NaN;
   const zoned = /(Z|[+-]\d{2}:\d{2})$/.test(raw);
   return Date.parse(raw.includes("T") && !zoned ? `${raw}Z` : raw);
 }
@@ -54,7 +55,8 @@ export function buildHash(focus, scale, ms, nowMs, flags = {}) {
   if (focus !== "Overview") p.set("f", focus);
   const rounded = Number(scale.toPrecision(4));
   p.set("s", String(Math.min(SCALE_MAX, Math.max(SCALE_MIN, rounded))));
-  if (Math.abs(ms - nowMs) > 120000) p.set("t", new Date(ms).toISOString().slice(0, 19) + "Z");
+  const live = flags.live ?? (scale === 1 && ms === nowMs);
+  if (!live || flags.paused || flags.reverse) p.set("t", new Date(ms).toISOString().replace(".000Z", "Z"));
   if (flags.paused) p.set("p", "1");
   if (flags.reverse) p.set("r", "1");
   if (flags.trueScale) p.set("z", "1");
@@ -67,5 +69,3 @@ export function buildHash(focus, scale, ms, nowMs, flags = {}) {
   }
   return p.toString().replace(/%3A/g, ":");
 }
-
-

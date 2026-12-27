@@ -1,6 +1,5 @@
 import { SCALE_MIN, SCALE_MAX, SCALE_DEFAULT } from "./hash.js";
 import { readStore } from "./storage.js";
-import { $ } from "./dom.js";
 
 export const PRESETS = [
   ["Real", 1],
@@ -15,7 +14,7 @@ export const PRESETS = [
 
 export const SLIDER_MAX = 1000;
 
-export const sim = { ms: Date.now(), scale: SCALE_DEFAULT, direction: 1, paused: false, tz: "local" };
+export const sim = { ms: Date.now(), scale: SCALE_DEFAULT, direction: 1, paused: false, live: false, tz: "local" };
 
 const savedTz = readStore("cosmos_tz");
 if (savedTz === "utc" || savedTz === "local") sim.tz = savedTz;
@@ -29,8 +28,8 @@ export function scaleToSlider(s) {
 }
 
 export function setScale(s) {
+  if (s !== 1) sim.live = false;
   sim.scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, s));
-  $("scale").value = String(Math.round(scaleToSlider(sim.scale)));
 }
 
 export function nearestPreset(scale) {
@@ -57,10 +56,12 @@ export function stepScale(dir) {
 }
 
 export function togglePause() {
+  sim.live = false;
   sim.paused = !sim.paused;
 }
 
 export function toggleReverse() {
+  sim.live = false;
   sim.direction *= -1;
 }
 
@@ -69,10 +70,9 @@ export function jumpNow() {
   sim.paused = false;
   sim.direction = 1;
   setScale(1);
+  sim.live = true;
 }
 
 export function isLive() {
-  return !sim.paused && sim.direction > 0 && sim.scale < 1.05 && Math.abs(sim.ms - Date.now()) < 3000;
+  return sim.live && !sim.paused && sim.direction > 0 && sim.scale === 1;
 }
-
-

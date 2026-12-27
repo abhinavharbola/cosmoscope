@@ -97,5 +97,3 @@ export function galacticBasis() {
   const y = [raw[0] / len, raw[1] / len, raw[2] / len];
   return { x, y, z: cross(x, y) };
 }
-
-

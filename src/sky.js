@@ -108,7 +108,7 @@ export function milkyWayTexture() {
   return p.finish();
 }
 
-export async function milkyWayTextureAsync(yieldFn, budgetMs = 24) {
+export async function milkyWayTextureAsync(yieldFn, budgetMs = 10) {
   const p = milkyWayPainter();
   let t = performance.now();
   for (let y = 0; y < p.h; y += 4) {
@@ -206,5 +206,3 @@ export function createSky() {
     },
   };
 }
-
-

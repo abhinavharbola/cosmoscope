@@ -1,4 +1,4 @@
-import { PLANETS, MOONS, INDEX_IDS, BODIES as ALL } from "./data.js";
+import { INDEX_IDS, BODIES as ALL } from "./data.js";
 import { distanceAU } from "./ephemeris.js";
 import { formatAU } from "./format.js";
 import { groupByKind } from "./missions.js";
@@ -79,10 +79,10 @@ export function createNav(world, focusOn) {
   }
 
   function renderIndex() {
-    for (const p of PLANETS) setText(navAU[p.id], `${formatAU(distanceAU(world.bodies[p.id].pos))} AU`);
-    for (const m of MOONS) {
-      const parent = world.bodies[m.parent];
-      if (parent) setText(navAU[m.id], `${formatAU(distanceAU(parent.pos))} AU`);
+    for (const id of INDEX_IDS) {
+      if (id === "Sun") continue;
+      const body = world.bodies[id];
+      setText(navAU[id], `${formatAU(distanceAU(body.physical || body.pos))} AU`);
     }
     for (const id of Object.keys(world.craft)) {
       const cr = world.craft[id];
@@ -91,10 +91,13 @@ export function createNav(world, focusOn) {
   }
 
   function setActive(id) {
-    Object.entries(navButtons).forEach(([k, b]) => b.classList.toggle("active", k === id));
+    for (const [key, button] of Object.entries(navButtons)) {
+      button.classList.toggle("active", key === id);
+      if (key === id) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    }
+    navButtons[id]?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 
   return { setActive, buildMissionIndex, renderIndex };
 }
-
-

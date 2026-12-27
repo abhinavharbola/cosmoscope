@@ -5,5 +5,3 @@ export const VIEWS = {
   Overview: { dist: OVERVIEW_DIST },
   Inner: { dist: INNER_DIST },
 };
-
-

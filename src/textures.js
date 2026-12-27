@@ -155,7 +155,7 @@ async function paintMulti(w, h, n, shade) {
         d[i + 3] = o[3];
       }
     }
-    if (performance.now() - t > 24) {
+    if (performance.now() - t > 10) {
       await tick();
       t = performance.now();
     }
@@ -542,7 +542,7 @@ export function glowTexture() {
 
 export async function loadManifest() {
   try {
-    const res = await fetch("textures/manifest.json", { cache: "no-cache" });
+    const res = await fetch("textures/manifest.json", { cache: "no-cache", signal: AbortSignal.timeout?.(10000) });
     if (res.ok) return parseManifest(await res.json());
   } catch {
     return parseManifest(null);
@@ -591,5 +591,3 @@ export async function loadSurface(entry, wanted, have = null) {
     .join("|");
   return { maps, files, tier: picks.map.tier, key };
 }
-
-

@@ -27,5 +27,3 @@ export function updateEclipseUniforms(uniforms, sunRel, earthRel, moonRel, trueS
   fill(uniforms.Earth, moonRel, sunRel, R_MOON_AU, trueScale);
   fill(uniforms.Moon, earthRel, sunRel, R_EARTH_AU, trueScale);
 }
-
-

@@ -32,5 +32,3 @@ export function createDialog(root, card, close, fallback = null) {
 
   return { toggle, isOpen: () => !root.hidden };
 }
-
-

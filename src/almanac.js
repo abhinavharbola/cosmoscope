@@ -51,16 +51,16 @@ function firstAfter(list, ms) {
   return list.find((e) => e.ms > ms) || null;
 }
 
-function pack(e) {
-  return e ? { name: e.name, date: shortDate(e.ms), ms: e.ms } : null;
+function pack(e, zone) {
+  return e ? { name: e.name, date: shortDate(e.ms, zone), ms: e.ms } : null;
 }
 
-function packEclipse(e) {
+function packEclipse(e, zone) {
   if (!e) return null;
-  return { kind: e.kind, date: shortDate(e.ms), ms: e.ms };
+  return { kind: e.kind, date: shortDate(e.ms, zone), ms: e.ms };
 }
 
-export function almanac(ms) {
+export function almanac(ms, zone = "utc") {
   const date = new Date(ms);
   const out = {};
   const earth = helioPosition("Earth", ms);
@@ -91,11 +91,9 @@ export function almanac(ms) {
       cache.seasons = [];
     }
   }
-  out.nextQuarter = pack(firstAfter(cache.quarters, ms));
-  out.nextSeason = pack(firstAfter(cache.seasons, ms));
-  out.nextSolar = packEclipse(nextSolarEclipse(ms));
-  out.nextLunar = packEclipse(nextLunarEclipse(ms));
+  out.nextQuarter = pack(firstAfter(cache.quarters, ms), zone);
+  out.nextSeason = pack(firstAfter(cache.seasons, ms), zone);
+  out.nextSolar = packEclipse(nextSolarEclipse(ms), zone);
+  out.nextLunar = packEclipse(nextLunarEclipse(ms), zone);
   return out;
 }
-
-

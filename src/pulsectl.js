@@ -27,5 +27,3 @@ export function createPulseControl(world, ruler) {
 
   return { pulse, start, stop, toggle };
 }
-
-

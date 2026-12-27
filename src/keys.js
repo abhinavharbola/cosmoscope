@@ -2,7 +2,7 @@ import { ORDER } from "./data.js";
 import { $, has } from "./dom.js";
 import { stepScale, togglePause, toggleReverse, jumpNow } from "./sim.js";
 
-export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, viewCtl, diag }) {
+export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, viewCtl, diag, onTimeJump = jumpNow }) {
   const keyMap = { m: "Moon", i: "Inner", o: "Overview" };
   ORDER.forEach((id, i) => {
     keyMap[String(i)] = id;
@@ -16,8 +16,7 @@ export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, view
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const tag = e.target && e.target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA") {
-      if (e.key === "Escape") e.target.blur();
+    if (e.key !== "Escape" && (tag === "INPUT" || tag === "TEXTAREA")) {
       return;
     }
     const k = e.key;
@@ -25,9 +24,13 @@ export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, view
       if (help.isOpen()) help.toggle(false);
       else if (about.isOpen()) about.toggle(false);
       else if (menus.isOpen()) menus.close();
-      else if (!$("dispatch").hidden) {
+      else if ($("mast").classList.contains("show-almanac")) {
+        $("almanac-toggle").click();
+        $("almanac-toggle").focus();
+      } else if (!$("dispatch").hidden) {
         $("dispatch").hidden = true;
         $("dispatch-toggle").setAttribute("aria-expanded", "false");
+        $("dispatch-toggle").focus();
       } else if (tours.isActive()) tours.stop();
       else focusOn("Overview");
       return;
@@ -53,7 +56,7 @@ export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, view
     if (k === "]") return stepScale(1);
     const lower = k.toLowerCase();
     if (lower === "r") return toggleReverse();
-    if (lower === "n") return jumpNow();
+    if (lower === "n") return onTimeJump();
     if (lower === "l") return pulseCtl.toggle();
     if (lower === "t") return viewCtl.toggleSizes();
     if (lower === "v") return viewCtl.toggleOrbits();
@@ -67,5 +70,3 @@ export function installKeys({ focusOn, menus, help, about, tours, pulseCtl, view
     if (e.key === " " && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON") e.preventDefault();
   });
 }
-
-

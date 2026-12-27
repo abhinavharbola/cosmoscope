@@ -11,95 +11,103 @@ function safeUrl(u) {
   }
 }
 
-function flareClassNote(cls) {
-  const c = (cls || "").charAt(0);
-  if (c === "X") return "strong";
-  if (c === "M") return "moderate";
-  return "minor";
+function picture(a) {
+  const link = safeUrl(a.hdurl || a.url);
+  const media = a.mediaType === "image" && safeUrl(a.url).startsWith("https://apod.nasa.gov/")
+    ? `<img src="${esc(safeUrl(a.url))}" alt="${esc(a.title)}">`
+    : "Open media";
+  return `<a href="${esc(link)}" target="_blank" rel="noopener">${media}</a>
+    <p>${esc(a.title)}</p><p class="dim">${esc(a.copyright || "NASA APOD")}</p>`;
+}
+
+function encounters(data) {
+  const c = data.closest;
+  const summary = c ? `<p>Closest: ${esc(c.name)}, ${c.lunarDistance.toFixed(1)} lunar distances,
+    ${c.speedKmS.toFixed(1)} km/s, up to ${Math.round(c.diameterM)} m across.</p>` : "";
+  return `<p class="big">${Number(data.count)}</p>${summary}` +
+    (data.hazardous ? `<p>${Number(data.hazardous)} flagged potentially hazardous.</p>` : "");
+}
+
+function flares(data) {
+  const f = data.latest;
+  const note = f ? `Latest: ${esc(f.cls)}, ${esc(f.peak.replace("T", " ").replace("Z", " UTC"))}` : "No flares recorded.";
+  return `<p class="big">${Number(data.count)}</p><p>${note}</p>`;
+}
+
+const feeds = [
+  ["Picture of the day", loadApod, picture],
+  ["Near-Earth objects", loadNeo, encounters],
+  ["Solar flares, 14 days", loadFlares, flares],
+];
+
+function message(error) {
+  if (error.status === 429) return "Rate limit reached. Try again later.";
+  if (error.name === "TimeoutError") return "NASA took too long to respond.";
+  if (error.status === 403 && !usesProxy()) return "Check your NASA API key.";
+  if (window.navigator.onLine === false) return "Offline. Reconnect to refresh.";
+  return "Feed unavailable. Try again later.";
 }
 
 export function createDispatch(els) {
-  let seq = 0;
-  let loaded = false;
-  let loading = false;
+  let sequence = 0;
+  const sections = feeds.map(([title]) => {
+    const panel = document.createElement("section");
+    panel.innerHTML = `<h4>${title}</h4><div aria-live="polite"></div>`;
+    els.body.appendChild(panel);
+    return panel.lastElementChild;
+  });
 
-  async function load() {
-    const mine = ++seq;
-    loading = true;
-    els.body.innerHTML = `<p class="dim">Contacting NASA</p>`;
-    const results = await Promise.allSettled([loadApod(), loadNeo(), loadFlares()]);
-    if (mine !== seq) return;
-    loading = false;
-    const [apod, neo, flr] = results;
-    const parts = [];
-
-    if (apod.status === "fulfilled") {
-      const a = apod.value.data;
-      const media =
-        a.mediaType === "image"
-          ? `<a href="${esc(safeUrl(a.hdurl || a.url))}" target="_blank" rel="noopener"><img src="${esc(safeUrl(a.url))}" alt="${esc(a.title || "Untitled")}"></a>`
-          : `<a class="link" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">Open today's media</a>`;
-      parts.push(
-        `<section><h4>Picture of the day</h4>${media}<p class="cap-line">${esc(a.title || "Untitled")}</p><p class="dim">${
-          a.copyright ? `Credit: ${esc(a.copyright.trim())}` : "NASA APOD"
-        }</p></section>`
-      );
+  async function refresh(index, current) {
+    const [, request, render] = feeds[index];
+    const slot = sections[index];
+    slot.textContent = "Loading";
+    let retry = false;
+    try {
+      const { data, day, stale } = await request();
+      if (current !== sequence) return;
+      const date = data.date || day;
+      slot.innerHTML = render(data) + `<p class="dim">${stale ? "Cached · " : ""}${esc(date)}</p>`;
+      retry = stale;
+      if (request === loadNeo) {
+        els.badge.textContent = stale ? "" : String(data.count);
+        els.badge.title = "Near-Earth objects · " + date;
+      }
+    } catch (error) {
+      if (current !== sequence) return;
+      slot.textContent = message(error);
+      retry = true;
     }
-    if (neo.status === "fulfilled") {
-      const n = neo.value.data;
-      const c = n.closest;
-      parts.push(
-        `<section><h4>Near-Earth objects today</h4><p class="big">${Number(n.count)}</p>` +
-          (c
-            ? `<p class="dim">Closest: ${esc(c.name)} at ${c.lunarDistance.toFixed(1)} lunar distances, ${c.speedKmS.toFixed(1)} km/s, up to ${Math.round(
-                c.diameterM
-              )} m across.${n.hazardous ? ` ${Number(n.hazardous)} flagged potentially hazardous.` : ""}</p>`
-            : "") +
-          `</section>`
-      );
+    if (retry) {
+      const button = document.createElement("button");
+      button.className = "ghost";
+      button.textContent = "Retry";
+      button.onclick = () => refresh(index, current);
+      slot.append(document.createElement("br"), button);
     }
-    if (flr.status === "fulfilled") {
-      const f = flr.value.data;
-      parts.push(
-        `<section><h4>Solar flares, 14 days</h4><p class="big">${Number(f.count)}</p>` +
-          (f.latest
-            ? `<p class="dim">Latest: class ${esc(f.latest.cls)} (${flareClassNote(f.latest.cls)}), peak ${esc(
-                String(f.latest.peak).replace("T", " ").replace("Z", " UTC")
-              )}.</p>`
-            : `<p class="dim">No flares recorded in the window.</p>`) +
-          `</section>`
-      );
-    }
-    const failed = results.filter((r) => r.status === "rejected").length;
-    loaded = failed === 0;
-    const stale = results.some((r) => r.status === "fulfilled" && r.value.stale);
-    if (failed) {
-      parts.push(
-        `<p class="dim">${failed} of 3 feeds did not load. The shared DEMO_KEY is rate limited. A free key from api.nasa.gov fixes that.</p>`
-      );
-    }
-    if (stale) parts.push(`<p class="dim">Some data is cached from an earlier visit.</p>`);
-    els.body.innerHTML = parts.join("");
-    els.badge.textContent = neo.status === "fulfilled" ? String(neo.value.data.count) : "";
-    els.badge.title = "Near-Earth objects today";
   }
 
-  els.key.value = getApiKey() === "DEMO_KEY" ? "" : getApiKey();
-  const keyRow = els.key.closest ? els.key.closest(".keyrow") : null;
-  if (keyRow && usesProxy()) keyRow.style.display = "none";
+  function load() {
+    const current = ++sequence;
+    els.badge.textContent = "";
+    return Promise.all(feeds.map((_, index) => refresh(index, current)));
+  }
+
+  if (usesProxy()) els.key.closest(".keyrow").hidden = true;
+  else els.key.value = getApiKey() === "DEMO_KEY" ? "" : getApiKey();
   els.save.addEventListener("click", () => {
-    setApiKey(els.key.value);
+    if (!setApiKey(els.key.value)) {
+      els.key.setCustomValidity("Browser storage is unavailable.");
+      els.key.reportValidity();
+      return;
+    }
+    els.key.setCustomValidity("");
     clearCache();
-    return load();
+    load();
   });
   els.toggle.addEventListener("click", () => {
-    const open = els.panel.hidden;
-    els.panel.hidden = !open;
-    els.toggle.setAttribute("aria-expanded", String(open));
-    if (open && !loaded && !loading) load();
+    els.panel.hidden = !els.panel.hidden;
+    els.toggle.setAttribute("aria-expanded", String(!els.panel.hidden));
+    if (!els.panel.hidden) load();
   });
-
   return { load };
 }
-
-

@@ -1,5 +1,7 @@
 import { PLANETS, MOMENTS, BODIES as ALL } from "./data.js";
-import { clampMs, distanceAU } from "./ephemeris.js";
+import { advanceClock } from "./timeutil.js";
+import { createNavigation } from "./navigation.js";
+import { distanceAU } from "./ephemeris.js";
 import { createWorld } from "./world.js";
 import { VIEWS } from "./views.js";
 import { readStore } from "./storage.js";
@@ -7,7 +9,7 @@ import { createRuler } from "./ruler.js";
 import { createDispatch } from "./dispatch.js";
 import { formatDuration } from "./format.js";
 import { $, has } from "./dom.js";
-import { sim, setScale, isLive } from "./sim.js";
+import { sim, isLive } from "./sim.js";
 import { createDialog } from "./dialog.js";
 import { createViewControls } from "./viewctl.js";
 import { createDiag } from "./diag.js";
@@ -36,7 +38,7 @@ try {
 } catch (err) {
   if (window.cosmosFatal) {
     window.cosmosFatal(
-      "Cosmos could not start the 3D view. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration enabled.",
+      "Cosmoscope could not start the 3D view. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration enabled.",
       err && err.message
     );
   }
@@ -69,28 +71,24 @@ const diag = createDiag(world);
 const menus = createMenus();
 const nav = createNav(world, focusOn);
 const plate = createPlate(world);
-const dock = createDock({ world, focusOn, viewCtl });
+const dock = createDock({ world, focusOn, viewCtl, onTimeJump });
 const pulseCtl = createPulseControl(world, ruler);
 const help = createDialog($("help"), $("help-card"), $("help-close"), $("btn-view"));
 const about = createDialog($("about"), $("about-card"), $("about-close"), $("btn-view"));
 const hint = createHint();
-const sync = createHashSync({ world, focusOn, viewCtl });
-
-function goTo(step) {
-  if (step.when === "now") sim.ms = Date.now();
-  else if (step.when) sim.ms = clampMs(Date.parse(step.when));
-  if (step.scale) setScale(step.scale);
-  sim.paused = false;
-  sim.direction = 1;
-  if (step.eclipse) {
-    viewCtl.beginEclipse();
-    focusOn(step.focus, { eclipse: true });
-  } else {
-    focusOn(step.focus);
-  }
+const navigate = createNavigation({
+  world, viewCtl, pulseCtl, present,
+  stopTour: () => tours.stop(),
+  cancelPending: () => sync.cancel(),
+});
+const sync = createHashSync({ world, navigate });
+const tours = createTours({ goTo: navigate, closeMenus: menus.close });
+function focusOn(focus) {
+  navigate({ focus });
 }
-
-const tours = createTours({ goTo, closeMenus: menus.close });
+function onTimeJump(ms) {
+  navigate({ ms }, "clock");
+}
 
 const momentButtons = [];
 MOMENTS.forEach((m) => {
@@ -101,12 +99,7 @@ MOMENTS.forEach((m) => {
   }
   b.innerHTML = `${m.label}<small>${m.iso.slice(0, 10)}</small>`;
   b.addEventListener("click", () => {
-    goTo({
-      when: m.iso,
-      scale: m.scale || 86400,
-      eclipse: !!m.eclipse,
-      focus: m.focus || (m.eclipse ? "Earth" : "Overview"),
-    });
+    navigate({ ...m, when: m.iso, caption: m.caption || m.label }, "moment");
     menus.close();
   });
   $("moments").appendChild(b);
@@ -125,38 +118,57 @@ $("btn-about").addEventListener("click", () => {
 $("btn-pulse").addEventListener("click", pulseCtl.toggle);
 $("ruler-close").addEventListener("click", pulseCtl.stop);
 
-installKeys({ focusOn, menus, help, about, tours, pulseCtl, viewCtl, diag });
+installKeys({ focusOn, menus, help, about, tours, pulseCtl, viewCtl, diag, onTimeJump });
 
-function focusOn(id, options = {}) {
-  if (!has(VIEWS, id) && !has(world.bodies, id) && !has(world.craft, id)) return;
-  if (!options.eclipse) viewCtl.settleScale();
-  world.setFocus(id, options);
+$("track-jump").addEventListener("click", () => {
+  const craft = world.craft[world.state.focus];
+  if (!craft) return;
+  navigate({ focus: world.state.focus, ms: craft.track.startMs }, "clock");
+  sim.paused = true;
+});
+
+$("copy-link").addEventListener("click", async () => {
+  const url = sync.write();
+  if (!url) return;
+  const status = $("share-status");
+  try {
+    await navigator.clipboard.writeText(url);
+    status.textContent = "Link copied";
+  } catch {
+    status.textContent = "Copy the address bar link";
+  }
+  setTimeout(() => { status.textContent = ""; }, 3000);
+});
+
+function present(id, caption) {
+  $("event-caption").textContent = caption;
+  $("event-caption").hidden = !caption;
+  dock.renderDock();
+  dock.renderClock();
+  if (!id) return;
   nav.setActive(id);
   plate.renderPlate(id);
-  document.title = has(VIEWS, id) ? "Cosmos" : `${has(world.craft, id) ? world.craft[id].data.name : id} | Cosmos`;
+  document.title = has(VIEWS, id) ? "Cosmoscope" : `${has(world.craft, id) ? world.craft[id].data.name : id} | Cosmoscope`;
   syncFlight();
 }
 
 let flightFlag = "";
 function syncFlight() {
+  $("copy-link").disabled = sync.waiting() || !!world.state.trans;
   const v = world.state.trans ? "1" : "0";
   if (v === flightFlag) return;
   flightFlag = v;
   document.body.setAttribute("data-flying", v);
 }
 
-const start = sync.start();
-setScale(sim.scale);
-plate.renderPlate("Overview");
 nav.setActive("Overview");
-if (start.focus && start.focus !== "Overview") focusOn(start.focus);
-sync.applyView(start);
+sync.read(true);
 
 function hideIntro() {
   const intro = $("intro");
-  if (!intro) return;
+  if (!intro || intro.classList.contains("gone")) return;
   intro.classList.add("gone");
-  setTimeout(() => intro.remove(), 1500);
+  setTimeout(() => intro.remove(), 400);
   hint.show();
 }
 
@@ -165,12 +177,10 @@ world
   .then((list) => {
     nav.buildMissionIndex(list);
     for (const [needed, button] of momentButtons) button.hidden = !has(world.craft, needed);
-    const wanted = sync.pending();
-    if (wanted && has(world.craft, wanted) && world.state.focus === "Overview") focusOn(wanted);
   })
   .catch((err) => console.warn("Missions index failed", err))
   .finally(() => {
-    sync.clearPending();
+    sync.ready();
   });
 
 world
@@ -181,36 +191,34 @@ world
     const id = world.state.focus;
     if (has(ALL, id)) plate.renderSource(id);
   });
-setTimeout(hideIntro, 25000);
 
 let last = performance.now();
 let slowTick = 0;
 let hashTick = 0;
 let clockTick = 0;
 let fpsAvg = 60;
-let liveBefore = false;
-let lastStepMs = null;
+
+let background = false;
+document.addEventListener("visibilitychange", () => {
+  background = document.hidden;
+  last = performance.now();
+});
 
 function step(now) {
-  const rawDt = (now - last) / 1000;
-  const dt = Math.min(0.1, rawDt);
+  const elapsed = Math.max(0, now - last);
   last = now;
-  if (rawDt > 0) fpsAvg += (1 / rawDt - fpsAvg) * 0.05;
+  if (elapsed > 0) fpsAvg += (1000 / elapsed - fpsAvg) * 0.05;
   diag.setFps(fpsAvg);
 
-  const tracking = liveBefore && sim.ms === lastStepMs && !sim.paused && sim.direction > 0 && sim.scale < 1.05;
-  if (!sim.paused) {
-    const next = tracking ? Date.now() : sim.ms + sim.direction * sim.scale * dt * 1000;
-    const wrapped = clampMs(next);
-    if (wrapped !== next && pulseCtl.pulse.active) {
+  if (!background && !world.state.trans?.hold && !sync.waiting()) {
+    const next = advanceClock(sim, elapsed, Date.now(), isLive());
+    if (next.wrapped && pulseCtl.pulse.active) {
       world.stopPulse();
       pulseCtl.pulse.active = false;
       ruler.log("Pulse stopped because the clock wrapped");
     }
-    sim.ms = wrapped;
+    sim.ms = next.ms;
   }
-  liveBefore = isLive();
-  lastStepMs = sim.ms;
 
   const out = world.update(sim.ms, sim.paused ? 0 : sim.scale * sim.direction, now);
   out.arrivals.forEach((a) => {
@@ -258,12 +266,13 @@ function frame(now) {
   try {
     step(now);
     frameErrors = 0;
+    if (!window.cosmosReady) hideIntro();
     window.cosmosReady = true;
   } catch (err) {
     frameErrors += 1;
     console.error(err);
     if (frameErrors >= 30) {
-      if (window.cosmosFatal) window.cosmosFatal("Cosmos stopped because of a repeated error.", err && err.message);
+      if (window.cosmosFatal) window.cosmosFatal("Cosmoscope stopped because of a repeated error.", err && err.message);
       return;
     }
   }
@@ -271,5 +280,3 @@ function frame(now) {
 }
 
 requestAnimationFrame(frame);
-
-

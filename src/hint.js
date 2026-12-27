@@ -35,5 +35,3 @@ export function createHint() {
 
   return { show, dismiss };
 }
-
-

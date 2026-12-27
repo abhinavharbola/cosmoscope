@@ -1,18 +1,22 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { SUN, PLANETS, MOONS, AU_KM, C_AU_S, POLES } from "./data.js";
-import { helioPosition, moonOffset, orbitSamples, orbitalPeriodDays, earthAxis, poleVector, distanceAU } from "./ephemeris.js";
+import { bindSurface } from "./surfaces.js";
+import { createCameraRig, eclipseDirection } from "./camera.js";
+import { updatePositions } from "./positions.js";
+import { placeLabels, pickBody } from "./labels.js";
+import { moonOffset, orbitSamples, orbitalPeriodDays, earthAxis, poleVector, distanceAU } from "./ephemeris.js";
 import { orbitWindowStart } from "./timeutil.js";
 import { moonSpinAngle, nodeOffset, primeMeridianRad, rotateByInverse } from "./frame.js";
 import { buildMaps, sunMap, ringTexture, glowTexture, loadManifest, loadSurface, disposeMaps } from "./textures.js";
 import { TIERS, BASE_TIER, availableTiers, surfaceKey } from "./texmanifest.js";
 import { createSky } from "./sky.js";
-import { circleSprite, radialRing, atmosphereMaterial, pulseMaterial, patchShadow } from "./materials.js";
+import { circleSprite, radialRing, atmosphereMaterial, pulseMaterial } from "./materials.js";
 import { createSpin, stepSpin } from "./spin.js";
 import { crossingSeconds } from "./pulse.js";
 import { VIEWS, OVERVIEW_DIST } from "./views.js";
 import { eclipseSlot, updateEclipseUniforms } from "./shadows.js";
-import { MOON_SYSTEMS, moonDisplayDistance } from "./moonlayout.js";
+import { MOON_SYSTEMS } from "./moonlayout.js";
 import { createTrack, pathPoints, pathHead, trailAlpha, trailSpanMs, loadCatalog } from "./missions.js";
 
 const ART_BASE = 0.035;
@@ -95,9 +99,10 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     textureMs: null,
     eclipseView: false,
   };
+  const rig = createCameraRig(camera, controls, state);
   let surfaceManifest = Object.create(null);
   const surfaceTokens = {};
-  const patched = [];
+  const patched = new Set();
 
   const eclipseUniforms = { Earth: eclipseSlot(THREE), Moon: eclipseSlot(THREE) };
 
@@ -145,7 +150,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     let rings = null;
     if (data.rings) {
       rings = radialRing(data.rings.innerKm / data.radiusKm, data.rings.outerKm / data.radiusKm, ringTexture(data.rings));
-      patched.push(rings.material);
+      patched.add(rings.material);
       tilt.add(rings);
     }
     group.add(tilt);
@@ -203,7 +208,6 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       tiltInv: tilt.quaternion.clone().invert(),
       phi: pole && data.W0 !== undefined ? nodeOffset(tilt.quaternion, pole[0]) : 0,
       onScreen: false,
-      crowded: false,
       cd: 0,
       pos: [0, 0, 0],
       radius: 0,
@@ -232,7 +236,6 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
   MOONS.forEach((m) => buildBody(m));
 
   const CRAFT_PATH_POINTS = 2400;
-  const CRAFT_LABEL_GAP = 26;
 
   function buildCraft(entry) {
     const track = createTrack(entry);
@@ -431,77 +434,6 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     b.orbit.geometry.attributes.color.needsUpdate = true;
   }
 
-  function applyMaps(b, maps, bumpScale = 0.9) {
-    b.maps = maps;
-    if (b.data.id === "Sun") {
-      b.mesh.material.map = maps.map;
-      b.mesh.material.color.set(0xffffff);
-      b.mesh.material.needsUpdate = true;
-      return;
-    }
-    const mat = b.mesh.material;
-    mat.map = maps.map || null;
-    mat.color.set(0xffffff);
-    if (maps.bump) {
-      mat.bumpMap = maps.bump;
-      mat.bumpScale = bumpScale;
-    }
-    if (maps.rough) {
-      mat.roughnessMap = maps.rough;
-      mat.roughness = 1;
-    }
-    if (maps.lights) {
-      mat.emissiveMap = maps.lights;
-      mat.emissive.set(0xffffff);
-      mat.emissiveIntensity = 1.5;
-      b.night = { value: new THREE.Vector3(0, 0, 1) };
-    }
-    const eclipse = eclipseUniforms[b.data.id];
-    if (b.night || eclipse) {
-      patchShadow(mat, b.night, eclipse);
-      patched.push(mat);
-    }
-    mat.needsUpdate = true;
-    if (maps.clouds || maps.cloudMask) {
-      const clouds = new THREE.Mesh(
-        new THREE.SphereGeometry(1.012, 96, 64),
-        new THREE.MeshStandardMaterial({
-          map: maps.clouds || null,
-          alphaMap: maps.cloudMask || null,
-          transparent: true,
-          depthWrite: false,
-          roughness: 1,
-        })
-      );
-      const cloudEclipse = eclipseUniforms[b.data.id];
-      if (cloudEclipse) {
-        patchShadow(clouds.material, null, cloudEclipse);
-        patched.push(clouds.material);
-      }
-      b.tilt.add(clouds);
-      b.clouds = clouds;
-    }
-  }
-
-  function swapMaps(b, next) {
-    const mat = b.mesh.material;
-    const prev = b.maps || {};
-    if (next.map) mat.map = next.map;
-    if (next.bump) mat.bumpMap = next.bump;
-    if (next.rough) mat.roughnessMap = next.rough;
-    if (next.lights) mat.emissiveMap = next.lights;
-    mat.needsUpdate = true;
-    if (b.clouds) {
-      if (next.clouds) b.clouds.material.map = next.clouds;
-      if (next.cloudMask) b.clouds.material.alphaMap = next.cloudMask;
-      b.clouds.material.needsUpdate = true;
-    }
-    const stale = {};
-    for (const [slot, tex] of Object.entries(prev)) if (next[slot] && next[slot] !== tex) stale[slot] = tex;
-    disposeMaps(stale);
-    b.maps = { ...prev, ...next };
-  }
-
   async function setSurfaceTier(id, wanted) {
     const entry = surfaceManifest[id];
     const cur = state.surfaces[id];
@@ -516,7 +448,9 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       disposeMaps(loaded.maps);
       return;
     }
-    swapMaps(b, loaded.maps);
+    const maps = {};
+    for (const slot of Object.keys(loaded.files)) maps[slot] = loaded.maps[slot] || b.maps[slot];
+    bindSurface(b, maps, entry.bumpScale ?? 0.9, eclipseUniforms[id], patched, state.degraded);
     cur.tier = loaded.tier;
     cur.key = loaded.key;
     cur.files = loaded.files;
@@ -543,14 +477,12 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     const started = performance.now();
     surfaceManifest = await loadManifest();
     if (!availableTiers(surfaceManifest).includes(state.textureQuality)) state.textureQuality = BASE_TIER;
-    try {
-      await sky.load();
-    } catch (err) {
-      console.warn("Texture for sky failed", err);
-    }
     const total = TEXTURE_ORDER.length;
     let done = 0;
-    for (const id of TEXTURE_ORDER) {
+    const queue = new Set(TEXTURE_ORDER);
+    while (queue.size) {
+      const id = queue.has(state.focus) ? state.focus : queue.values().next().value;
+      queue.delete(id);
       const b = bodies[id];
       if (!b) continue;
       try {
@@ -573,12 +505,14 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
           };
         } else if (id === "Sun") maps = { map: await sunMap() };
         else maps = await buildMaps(b.data);
-        applyMaps(b, maps, bumpScale);
+        bindSurface(b, maps, bumpScale, eclipseUniforms[id], patched, state.degraded);
       } catch (err) {
         console.warn(`Texture for ${id} failed`, err);
       }
       done += 1;
       onProgress(done, total, id);
+      if (id === state.focus) syncTiers();
+      if (done === 1) await sky.load().catch((err) => console.warn("Texture for sky failed", err));
     }
     state.textureMs = performance.now() - started;
     syncTiers();
@@ -609,9 +543,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     state.focus = id;
     state.eclipseView = !!options.eclipse;
     syncTiers();
-    const fromDist = camera.position.length();
-    state.trans = { from: state.center.slice(), t0: performance.now(), dur: 2200, fromDist, id };
-    controls.minDistance = minDistanceFor(id, !!options.eclipse);
+    rig.fly(minDistanceFor(id, !!options.eclipse), !!options.hold);
   }
 
   function update(simMs, timeScale, nowMs) {
@@ -623,54 +555,16 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
 
     const frameDt = state.lastNow === null ? 0 : Math.min(0.1, Math.max(0, (nowMs - state.lastNow) / 1000));
     state.lastNow = nowMs;
-    for (const p of PLANETS) bodies[p.id].pos = helioPosition(p.id, simMs);
-    bodies.Sun.pos = [0, 0, 0];
-
-    for (const id of Object.keys(bodies)) bodies[id].radius = displayRadius(bodies[id].data);
-
-    for (const moon of MOONS) {
-      const b = bodies[moon.id];
-      const parent = bodies[moon.parent];
-      const trueOffset = moonOffset(moon.id, simMs);
-      const trueLen = Math.hypot(trueOffset[0], trueOffset[1], trueOffset[2]);
-
-      const dispDist = moonDisplayDistance(moon, parent, trueLen, state.trueScale);
-      const k = trueLen > 1e-12 ? dispDist / trueLen : 0;
-      b.pos = [
-        parent.pos[0] + trueOffset[0] * k,
-        parent.pos[1] + trueOffset[1] * k,
-        parent.pos[2] + trueOffset[2] * k,
-      ];
-      b._trueOffset = trueOffset;
-    }
-
-    for (const cr of Object.values(craft)) {
-      cr.simMs = simMs;
-      cr.active = cr.track.inRange(simMs);
-      cr.pos = cr.track.positionAt(simMs);
-    }
+    for (const body of Object.values(bodies)) body.radius = displayRadius(body.data);
+    updatePositions(bodies, craft, simMs, state.trueScale);
 
     const focusCraft = Object.hasOwn(craft, state.focus) ? craft[state.focus] : null;
     const targetPos = isView(state.focus) ? [0, 0, 0] : focusCraft ? focusCraft.pos : bodies[state.focus].pos;
 
-    if (state.trans) {
-      const t = Math.min(1, Math.max(0, (nowMs - state.trans.t0) / state.trans.dur));
-      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      state.center = [
-        state.trans.from[0] + (targetPos[0] - state.trans.from[0]) * e,
-        state.trans.from[1] + (targetPos[1] - state.trans.from[1]) * e,
-        state.trans.from[2] + (targetPos[2] - state.trans.from[2]) * e,
-      ];
-      const toDist = Math.max(desiredDistance(state.focus), 1e-7);
-      const dist = Math.exp(Math.log(state.trans.fromDist) + (Math.log(toDist) - Math.log(state.trans.fromDist)) * e);
-      camera.position.setLength(dist);
-      if (t >= 1) state.trans = null;
-    } else {
-      state.center = targetPos.slice();
-    }
-
-    controls.update();
-    camera.updateMatrixWorld();
+    const direction = state.trans && state.eclipseView
+      ? eclipseDirection(bodies.Earth.pos, bodies.Moon._trueOffset, bodies.Earth.radius)
+      : null;
+    rig.update(targetPos, state.trans ? Math.max(desiredDistance(state.focus), 1e-7) : 0, direction, nowMs);
 
     const c = state.center;
     const halfH = window.innerHeight / 2;
@@ -679,7 +573,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     const tmp = new THREE.Vector3();
     {
       const earthRel = [bodies.Earth.pos[0] - c[0], bodies.Earth.pos[1] - c[1], bodies.Earth.pos[2] - c[2]];
-      const moonOff = moonOffset("Moon", simMs);
+      const moonOff = bodies.Moon._trueOffset;
       const moonRel = [earthRel[0] + moonOff[0], earthRel[1] + moonOff[1], earthRel[2] + moonOff[2]];
       updateEclipseUniforms(eclipseUniforms, [sunRel.x, sunRel.y, sunRel.z], earthRel, moonRel, state.trueScale);
     }
@@ -742,47 +636,8 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       const onScreen = tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1;
       b.onScreen = onScreen;
       b.cd = camToBody;
-      b.crowded = false;
-      let show = state.showLabels && onScreen;
-      if (b.data.parent && state.focus !== id) {
-        const parent = bodies[b.data.parent];
-        if (parent && Math.hypot(b.sx - parent.sx, b.sy - parent.sy) < 56) {
-          show = false;
-          b.crowded = true;
-        }
-      }
-      if (state.focus === id && px > 70) show = false;
-      b.shown = show;
-      b.label.style.display = show ? "block" : "none";
-      if (show) {
-        b.label.style.transform = `translate(${b.sx.toFixed(1)}px, ${b.sy.toFixed(1)}px) translate(-50%, calc(-100% - ${Math.min(14 + px * 0.5, 80).toFixed(0)}px))`;
-        b.label.classList.toggle("active", state.focus === id);
-        b.label.classList.toggle("hover", state.hoverId === id);
-      }
     }
 
-    const shownMoons = [];
-    for (const moon of MOONS) {
-      const mb = bodies[moon.id];
-      if (!mb.shown) continue;
-      let hide = false;
-      for (const other of shownMoons) {
-        if (Math.hypot(mb.sx - other.sx, mb.sy - other.sy) < 40) {
-          hide = true;
-          break;
-        }
-      }
-      if (hide) {
-        mb.shown = false;
-        mb.crowded = true;
-        mb.label.style.display = "none";
-      } else {
-        shownMoons.push({ sx: mb.sx, sy: mb.sy });
-      }
-    }
-
-    const labelled = [];
-    for (const id of Object.keys(bodies)) if (bodies[id].shown) labelled.push(bodies[id]);
     for (const cr of Object.values(craft)) {
       const rx = cr.pos[0] - c[0];
       const ry = cr.pos[1] - c[1];
@@ -792,7 +647,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       const precision = 1.2e-4 * Math.max(0.1, distanceAU(cr.pos));
       const craftFade = state.focus === cr.data.id ? smoothstep(precision, precision * 4, camLen) : 1;
       cr.line.material.opacity = craftFade;
-      cr.line.visible = state.showMissions && state.showOrbits && craftFade > 0.01;
+      cr.line.visible = visible && state.showOrbits && craftFade > 0.01;
       if (cr.line.visible) updateCraftPath(cr);
       cr.marker.position.set(rx, ry, rz);
       cr.marker.visible = visible;
@@ -801,24 +656,8 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       cr.sy = ((1 - tmp.y) / 2) * window.innerHeight;
       cr.cd = Math.hypot(camera.position.x - rx, camera.position.y - ry, camera.position.z - rz);
       cr.onScreen = visible && tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1;
-      let show = state.showLabels && cr.onScreen;
-      if (show && state.focus !== cr.data.id) {
-        for (const o of labelled) {
-          if (Math.hypot(cr.sx - o.sx, cr.sy - o.sy) < CRAFT_LABEL_GAP) {
-            show = false;
-            break;
-          }
-        }
-      }
-      cr.shown = show;
-      if (show) labelled.push(cr);
-      cr.label.style.display = show ? "block" : "none";
-      if (show) {
-        cr.label.style.transform = `translate(${cr.sx.toFixed(1)}px, ${cr.sy.toFixed(1)}px) translate(-50%, calc(-100% - 12px))`;
-        cr.label.classList.toggle("active", state.focus === cr.data.id);
-        cr.label.classList.toggle("hover", state.hoverId === cr.data.id);
-      }
     }
+    placeLabels(bodies, craft, state);
 
     glow.position.copy(bodies.Sun.group.position);
     glow.scale.setScalar(bodies.Sun.radius * 7);
@@ -843,7 +682,7 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
       ring.scale.setScalar(dispDist || 1e-9);
 
       const stepMs = Math.min(6 * 3600000, Math.abs(moon.periodDays) * 0.05 * 86400000);
-      const cur = moonOffset(moon.id, simMs);
+      const cur = b._trueOffset;
       const fut = moonOffset(moon.id, simMs + stepMs);
       const nx = cur[1] * fut[2] - cur[2] * fut[1];
       const ny = cur[2] * fut[0] - cur[0] * fut[2];
@@ -857,8 +696,8 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     const arrivals = [];
     if (pulse.emitMs !== null) {
       const elapsed = (simMs - pulse.emitMs) / 1000;
-      if (elapsed < 0 || elapsed * C_AU_S > PULSE_MAX_AU) {
-        pulse.end = elapsed < 0 ? "reversed" : "range";
+      if (elapsed < pulse.prevElapsed || timeScale < 0) {
+        pulse.end = "reversed";
         pulse.emitMs = null;
         pulse.mesh.visible = false;
       } else {
@@ -880,7 +719,12 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
           }
           pulse.prevDist[p.id] = d;
         }
+        arrivals.sort((a, b) => a.seconds - b.seconds);
         pulse.prevElapsed = elapsed;
+        if (pulse.radius > PULSE_MAX_AU) {
+          pulse.end = "range";
+          stopPulse();
+        }
       }
     }
 
@@ -891,28 +735,9 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     };
   }
 
-  function getView() {
-    const p = camera.position;
-    const dist = p.length();
-    if (!(dist > 0)) return null;
-    return {
-      az: (Math.atan2(p.x, p.z) * 180) / Math.PI,
-      el: (Math.asin(Math.max(-1, Math.min(1, p.y / dist))) * 180) / Math.PI,
-      logDist: Math.log10(dist),
-    };
-  }
-
-  function setView(v) {
-    const az = (v.az * Math.PI) / 180;
-    const el = (v.el * Math.PI) / 180;
-    const dist = Math.min(controls.maxDistance, Math.max(controls.minDistance, 10 ** v.logDist));
-    camera.position.set(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
-    state.trans = null;
-    controls.update();
-  }
-
   function emitPulse(simMs) {
     pulse.emitMs = simMs;
+    pulse.end = null;
     pulse.logged = new Set();
     pulse.radius = 0;
     pulse.prevElapsed = 0;
@@ -936,38 +761,11 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     controls.minDistance = minDistanceFor(state.focus);
   }
 
-  function pick(x, y) {
-    let front = null;
-    let frontCd = Infinity;
-    let near = null;
-    let nearD = Infinity;
-    for (const id of Object.keys(bodies)) {
-      const b = bodies[id];
-      if (!b.onScreen || b.crowded) continue;
-      const d = Math.hypot(b.sx - x, b.sy - y);
-      if (b.sr > 4 && d < b.sr && b.cd < frontCd) {
-        front = id;
-        frontCd = b.cd;
-      }
-      if (d < Math.max(16, b.sr) && d < nearD) {
-        near = id;
-        nearD = d;
-      }
-    }
-    for (const cr of Object.values(craft)) {
-      if (!cr.onScreen) continue;
-      const d = Math.hypot(cr.sx - x, cr.sy - y);
-      if (d < 14 && d < nearD) {
-        near = cr.data.id;
-        nearD = d;
-      }
-    }
-    return front || near;
-  }
+  const pick = (x, y) => pickBody(bodies, craft, x, y);
 
   let down = null;
   canvas.addEventListener("pointerdown", (e) => {
-    down = { x: e.clientX, y: e.clientY };
+    down = e.isPrimary !== false && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
   });
   canvas.addEventListener("pointerup", (e) => {
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
@@ -1039,8 +837,8 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     setFocus,
     emitPulse,
     stopPulse,
-    getView,
-    setView,
+    getView: rig.getView,
+    setView: rig.setView,
     setTrueScale,
     loadTextures,
     setMissions,
@@ -1051,5 +849,3 @@ export function createWorld(canvas, labelsEl, hooks = {}) {
     pulse,
   };
 }
-
-

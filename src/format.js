@@ -41,7 +41,7 @@ export function formatUnit(sec) {
 }
 
 export function formatRate(scale) {
-  if (scale < 1.05) return "Real time";
+  if (scale === 1) return "Real time";
   return `1 s = ${formatUnit(scale)}`;
 }
 
@@ -112,8 +112,6 @@ export function createClock() {
   };
 }
 
-export function shortDate(ms) {
-  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export function shortDate(ms, zone = "utc") {
+  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: ZONES[zone] });
 }
-
-

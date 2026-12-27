@@ -1,74 +1,54 @@
 import { VIEWS } from "./views.js";
-import { parseHash, buildHash, SCALE_DEFAULT } from "./hash.js";
+import { parseHash, buildHash } from "./hash.js";
 import { has } from "./dom.js";
-import { sim, setScale } from "./sim.js";
+import { sim, isLive } from "./sim.js";
 
-export function createHashSync({ world, focusOn, viewCtl }) {
-  let lastHash = "";
+export function createHashSync({ world, navigate }) {
   let pending = null;
+  let loading = true;
+  const known = (id) => has(VIEWS, id) || has(world.bodies, id) || has(world.craft, id);
 
-  function read(fromChange = false) {
-    const h = parseHash(location.hash, (f) => has(VIEWS, f) || has(world.bodies, f) || has(world.craft, f));
-    if (h.ms !== null) sim.ms = h.ms;
-    else if (fromChange) sim.ms = Date.now();
-    sim.scale = h.scale !== null ? h.scale : SCALE_DEFAULT;
-    sim.paused = h.paused;
-    sim.direction = h.reverse ? -1 : 1;
-    if (world.state.trueScale !== h.trueScale) {
-      viewCtl.forgetRestore();
-      world.setTrueScale(h.trueScale);
+  function read(initial = false) {
+    const snapshot = parseHash(location.hash, (id) => known(id) || /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(id));
+    pending = null;
+    if (snapshot.focus && !known(snapshot.focus) && loading) {
+      pending = snapshot;
+      return;
     }
-    world.state.showOrbits = h.orbits;
-    world.state.showLabels = h.labels;
-    world.state.showMissions = h.missions;
-    return h;
+    if (!known(snapshot.focus)) snapshot.focus = "Overview";
+    if (initial && snapshot.focus === "Overview" && !snapshot.view) snapshot.focus = null;
+    navigate(snapshot, "url");
+  }
+
+  function ready() {
+    loading = false;
+    if (!pending) return;
+    const snapshot = pending;
+    pending = null;
+    if (!known(snapshot.focus)) snapshot.focus = "Overview";
+    navigate(snapshot, "url");
   }
 
   function write() {
-    const h = buildHash(world.state.focus, sim.scale, sim.ms, Date.now(), {
-      paused: sim.paused,
-      reverse: sim.direction < 0,
-      trueScale: world.state.trueScale,
-      orbits: world.state.showOrbits,
-      labels: world.state.showLabels,
-      missions: world.state.showMissions,
-      view: world.state.trans ? null : world.getView(),
+    if (pending || world.state.trans) return null;
+    const s = world.state;
+    const hash = buildHash(s.focus, sim.scale, sim.ms, Date.now(), {
+      paused: sim.paused, reverse: sim.direction < 0, live: isLive(),
+      trueScale: s.trueScale, orbits: s.showOrbits, labels: s.showLabels,
+      missions: s.showMissions, view: world.getView(),
     });
-    if (pending) return;
-    if (h !== lastHash) {
-      lastHash = h;
+    const url = new URL(location.href);
+    url.hash = hash;
+    if (url.href !== location.href) {
       try {
-        history.replaceState(null, "", `#${h}`);
+        history.replaceState(null, "", url.href);
       } catch {
-        lastHash = "";
+        return url.href;
       }
     }
+    return url.href;
   }
 
-  function applyView(h) {
-    if (h.view && !pending) world.setView(h.view);
-  }
-
-  function start() {
-    const h = read();
-    if (!h.focus) {
-      const wanted = new URLSearchParams(location.hash.replace(/^#/, "")).get("f");
-      if (wanted && /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(wanted) && !has(VIEWS, wanted) && !has(world.bodies, wanted)) {
-        pending = wanted;
-      }
-    }
-    return h;
-  }
-
-  window.addEventListener("hashchange", () => {
-    if (location.hash.replace(/^#/, "") === lastHash) return;
-    const h = read(true);
-    setScale(sim.scale);
-    focusOn(h.focus || "Overview");
-    applyView(h);
-  });
-
-  return { start, write, applyView, pending: () => pending, clearPending: () => (pending = null) };
+  window.addEventListener("hashchange", () => read());
+  return { read, write, ready, cancel: () => { pending = null; }, waiting: () => !!pending };
 }
-
-

@@ -2,6 +2,7 @@ import { AU_KM } from "./data.js";
 
 export const CATALOG_URL = "data/missions.json";
 export const CATALOG_VERSION = 1;
+export const MAX_CATALOG_KB = 1000;
 export const MAX_SAMPLES = 4000;
 export const KINDS = ["spacecraft", "comet", "asteroid"];
 export const KIND_LABEL = { spacecraft: "Spacecraft", comet: "Comet", asteroid: "Asteroid" };
@@ -251,5 +252,3 @@ export function groupByKind(objects) {
   }
   return out;
 }
-
-

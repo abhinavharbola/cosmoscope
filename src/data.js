@@ -531,13 +531,11 @@ export const ORDER = ["Sun", "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Sa
 export const INDEX_IDS = ORDER.flatMap((id) => [id, ...MOONS.filter((m) => m.parent === id).map((m) => m.id)]);
 
 export const MOMENTS = [
-  { label: "Voyager 1, day after launch", iso: "1977-09-06T12:00:00Z", focus: "Overview", scale: 86400, needs: "Voyager1" },
-  { label: "Apollo 11 lands", iso: "1969-07-20T20:17:40Z", focus: "Moon", scale: 600 },
-  { label: "Venus transit, greatest", iso: "2012-06-06T01:29:36Z", focus: "Venus", scale: 3600 },
-  { label: "New Horizons at Pluto", iso: "2015-07-14T11:49:00Z", focus: "Pluto", scale: 86400 },
-  { label: "Jupiter and Saturn conjunct", iso: "2020-12-21T18:20:00Z", focus: "Jupiter", scale: 86400 },
+  { label: "Voyager 1, day after launch", iso: "1977-09-06T12:00:00Z", focus: "Voyager1", scale: 3600, needs: "Voyager1", caption: "Voyager 1, one day after launch." },
+  { label: "Apollo 11 lands", iso: "1969-07-20T20:17:40Z", focus: "Moon", scale: 600, caption: "Apollo 11 landed in the Sea of Tranquility. The landing site is not marked." },
+  { label: "Venus transit, greatest", iso: "2012-06-06T01:29:36Z", focus: "Venus", scale: 60, caption: "From Earth, Venus crossed the Sun. This view shows Venus at greatest transit." },
+  { label: "New Horizons at Pluto", iso: "2015-07-14T11:49:00Z", focus: "NewHorizons", scale: 60, needs: "NewHorizons", caption: "New Horizons at Pluto. Flyby separation is approximate." },
+  { label: "Jupiter and Saturn conjunct", iso: "2020-12-21T18:20:00Z", focus: "Jupiter", scale: 3600, caption: "Jupiter and Saturn appeared close together from Earth. This view centers on Jupiter." },
   { label: "Total solar eclipse, USA", iso: "2024-04-08T18:17:16Z", focus: "Earth", scale: 30, eclipse: true },
   { label: "Total solar eclipse, Luxor", iso: "2027-08-02T10:06:41Z", focus: "Earth", scale: 30, eclipse: true },
 ];
-
-
