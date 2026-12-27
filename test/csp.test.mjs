@@ -27,5 +27,3 @@ test("proxy injection escapes the url, extends the CSP and rejects non-https", (
   }
   assert.throws(() => injectProxy("<html></html>", "https://p.example"));
 });
-
-

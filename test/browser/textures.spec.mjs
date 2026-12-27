@@ -153,5 +153,3 @@ test.describe("real textures", () => {
     expect(problems).toEqual([]);
   });
 });
-
-

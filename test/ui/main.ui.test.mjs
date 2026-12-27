@@ -7,7 +7,7 @@ import { JSDOM } from "jsdom";
 register("./hooks.mjs", import.meta.url);
 
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
-const dom = new JSDOM(html, { url: "http://localhost/#f=StubProbe&s=1" });
+const dom = new JSDOM(html, { url: "http://localhost/#f=StubProbe&s=1&v=85_6_-2" });
 const w = dom.window;
 
 let fakeNow = Date.parse("2026-11-02T12:00:00Z");
@@ -129,7 +129,8 @@ test("NASA feeds load on first open and a failed load is retried on reopen", asy
 });
 
 test("the clock stays live across a stalled frame", () => {
-  settle(3);
+  press(w.document.body, "n");
+  frame(120);
   assert.equal($("clock-state").textContent, "Live");
   frame(10000);
   settle(3);
@@ -251,6 +252,7 @@ test("view toggles in the hash are restored", async () => {
 test("a craft focus in the initial hash is applied once the missions have loaded", async () => {
   await pause(20);
   assert.equal(stub.calls.focus[0], "StubProbe");
+  assert.deepEqual(stub.calls.view[0], { az: 85, el: 6, logDist: -2 });
 });
 
 test("the mission index lists loaded objects by kind and keeps body rows separate", async () => {
@@ -279,7 +281,7 @@ test("a craft plate shows live rows, hides the size meter and restores it for a 
   assert.ok($("plate-light").textContent.includes("A signal to Earth takes"), $("plate-light").textContent);
   assert.ok($("plate-src").textContent.includes("Giorgini"), $("plate-src").textContent);
   assert.ok($("plate-src").textContent.includes("not a live feed"));
-  assert.equal(w.document.title, "Stub Probe | Cosmos");
+  assert.equal(w.document.title, "Stub Probe | Cosmoscope");
   press(w.document.body, "4");
   assert.equal(w.document.querySelector("#plate .meter-wrap").hidden, false);
   assert.equal($("plate-name").textContent, "Mars");
@@ -442,4 +444,47 @@ test("the camera view is restored from the hash and written back to it", async (
   assert.match(w.location.hash, /v=10_20_0\.5/);
 });
 
+test("a keyboard focus or a URL ends the tour and preserves an explicit scale", async () => {
+  $("tours").querySelector("button").click();
+  $("tour-next").click();
+  assert.equal(stub.calls.focus.at(-1), "Mercury");
+  press(w.document.body, "4");
+  assert.equal($("tour").hidden, true);
+  assert.equal(stub.calls.focus.at(-1), "Mars");
+  $("tours").querySelectorAll("button")[2].click();
+  w.location.hash = "#f=Mars&z=1&s=1&p=1";
+  await pause(50);
+  assert.equal($("tour").hidden, true);
+  assert.equal(stub.calls.focus.at(-1), "Mars");
+  assert.equal(stub.state.trueScale, true);
+});
 
+test("Escape restores focus from the date input and closes the almanac", () => {
+  $("btn-jump").click();
+  $("date-input").focus();
+  press($("date-input"), "Escape");
+  assert.equal($("jump").hidden, true);
+  assert.equal(w.document.activeElement, $("btn-jump"));
+  $("almanac-toggle").click();
+  press(w.document.body, "Escape");
+  assert.equal($("almanac-toggle").getAttribute("aria-expanded"), "false");
+  assert.equal(w.document.activeElement, $("almanac-toggle"));
+});
+
+test("featured moments pause the clock and keep the instant in shared links", () => {
+  const button = [...$("moments").children].find((el) => el.textContent.includes("2024-04-08"));
+  button.click();
+  frame(3200);
+  assert.equal($("rate-readout").textContent, "Paused");
+  assert.match(w.location.hash, /t=2024-04-08T18:17:16Z/);
+  assert.match(w.location.hash, /p=1/);
+});
+
+test("a time supplied in a URL near the wall clock stays simulated", async () => {
+  const time = new Date(fakeNow - 900).toISOString();
+  w.location.hash = "#s=1&t=" + time;
+  await pause(50);
+  frame(2400);
+  assert.notEqual($("clock-state").textContent, "Live");
+  assert.equal(Date.parse(new URLSearchParams(w.location.hash.slice(1)).get("t")), fakeNow - 900);
+});

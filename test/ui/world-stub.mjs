@@ -108,5 +108,3 @@ export function createWorld() {
     diagnostics: () => ({ gpu: "x", calls: 0, triangles: 0, degraded: false, textureMs: 1 }),
   };
 }
-
-

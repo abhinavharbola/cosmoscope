@@ -1,3 +1,4 @@
+import { MAX_CATALOG_KB } from "../src/missions.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -317,7 +318,7 @@ test("a Horizons error is not retried and carries the message", async () => {
 
 test("the committed catalog parses without dropping entries and stays under the size cap", () => {
   const raw = readFileSync(new URL("../data/missions.json", import.meta.url), "utf8");
-  assert.ok(Buffer.byteLength(raw) < 700 * 1024);
+  assert.ok(Buffer.byteLength(raw) <= MAX_CATALOG_KB * 1024);
   const json = JSON.parse(raw);
   const parsed = parseCatalog(json);
   assert.equal(Object.keys(parsed.objects).length, Object.keys(json.objects).length);

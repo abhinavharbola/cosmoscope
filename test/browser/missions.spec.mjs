@@ -43,7 +43,7 @@ test.describe("missions", () => {
     await page.locator("#index .body-row.craft").click();
     await expect(page.locator("#plate")).toBeVisible();
     await expect(page.locator("#plate-name")).toHaveText("Test Probe");
-    await expect(page).toHaveTitle("Test Probe | Cosmos");
+    await expect(page).toHaveTitle("Test Probe | Cosmoscope");
     await expect(page.locator("#plate .meter-wrap")).toBeHidden();
     await expect(page.locator("#plate-table")).toContainText("Tracked");
     await expect(page.locator("#plate-src")).toContainText("Horizons");
@@ -100,5 +100,3 @@ test("without a catalog the app still starts and shows no mission controls", asy
   await expect(page.locator("#btn-missions")).toBeHidden();
   expect(problems).toEqual([]);
 });
-
-

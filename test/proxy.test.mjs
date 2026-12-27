@@ -93,5 +93,3 @@ test("proxy rejects impossible dates and oversized or reversed ranges", async ()
   );
   assert.equal(neo.status, 400);
 });
-
-

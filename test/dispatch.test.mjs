@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { setImmediate } from "node:timers/promises";
 
 const payloads = {
   "/planetary/apod": {
@@ -13,8 +15,20 @@ const payloads = {
   "/DONKI/FLR": [{ classType: "<b>X9</b>", peakTime: "2026-10-30T10:00Z" }],
 };
 
-globalThis.document = { querySelector: () => null };
-globalThis.location = { href: "https://site.example/" };
+const { window } = new JSDOM("", { url: "https://site.example/" });
+Object.assign(globalThis, { window, document: window.document, location: window.location });
+test.after(() => window.close());
+
+function elements() {
+  return {
+    body: document.createElement("div"),
+    badge: document.createElement("span"),
+    key: document.createElement("input"),
+    save: document.createElement("button"),
+    toggle: document.createElement("button"),
+    panel: Object.assign(document.createElement("aside"), { hidden: true }),
+  };
+}
 let failing = false;
 globalThis.fetch = async (u) => {
   if (failing) throw new Error("offline");
@@ -25,14 +39,7 @@ globalThis.fetch = async (u) => {
 const { createDispatch } = await import("../src/dispatch.js");
 
 test("dispatch escapes feed content and neutralises unsafe urls", async () => {
-  const els = {
-    body: { innerHTML: "" },
-    badge: { textContent: "" },
-    key: { value: "" },
-    save: { addEventListener() {} },
-    toggle: { addEventListener() {}, setAttribute() {} },
-    panel: { hidden: true },
-  };
+  const els = elements();
   await createDispatch(els).load();
   const html = els.body.innerHTML;
   assert.ok(!html.includes("<img src=x"), html);
@@ -44,40 +51,23 @@ test("dispatch escapes feed content and neutralises unsafe urls", async () => {
 
 test("dispatch upgrades http image urls to https", async () => {
   payloads["/planetary/apod"] = { title: "T", url: "http://apod.example/a.jpg", media_type: "image", date: "2026-10-31" };
-  const els = {
-    body: { innerHTML: "" },
-    badge: { textContent: "" },
-    key: { value: "" },
-    save: { addEventListener() {} },
-    toggle: { addEventListener() {}, setAttribute() {} },
-    panel: { hidden: true },
-  };
-  const { createDispatch: make } = await import("../src/dispatch.js");
-  await make(els).load();
+  const els = elements();
+  await createDispatch(els).load();
   assert.ok(els.body.innerHTML.includes("https://apod.example/a.jpg"), els.body.innerHTML);
   assert.ok(!els.body.innerHTML.includes("http://apod.example"), els.body.innerHTML);
 });
 
 test("a failed first load is retried when the panel is reopened", async () => {
-  let click = null;
-  const els = {
-    body: { innerHTML: "" },
-    badge: { textContent: "" },
-    key: { value: "" },
-    save: { addEventListener() {} },
-    toggle: { addEventListener: (_, fn) => (click = fn), setAttribute() {} },
-    panel: { hidden: true },
-  };
+  const els = elements();
   createDispatch(els);
   failing = true;
-  click();
-  await new Promise((r) => setTimeout(r, 30));
-  assert.ok(!els.body.innerHTML.includes("Near-Earth"), els.body.innerHTML);
+  els.toggle.click();
+  await setImmediate();
+  assert.equal(els.body.querySelectorAll("button").length, 3);
+  assert.equal(els.badge.textContent, "");
   failing = false;
-  click();
-  click();
-  await new Promise((r) => setTimeout(r, 30));
+  els.toggle.click();
+  els.toggle.click();
+  await setImmediate();
   assert.equal(els.badge.textContent, "0");
 });
-
-

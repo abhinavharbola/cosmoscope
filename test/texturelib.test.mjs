@@ -14,6 +14,7 @@ test("each source keeps its own checksum and duplicates are dropped", () => {
 });
 
 test("require-sha keeps only pinned sources, so a pinned fallback can still succeed", () => {
+  assert.equal(usableSources({ url: "https://a/x.jpg", sha256: "unverified" }, true).length, 0);
   const spec = { url: "https://a/x.jpg", fallbacks: [{ url: "https://c/x.jpg", sha256: hash("c") }, "https://b/x.jpg"] };
   assert.deepEqual(usableSources(spec, true).map((s) => s.url), ["https://c/x.jpg"]);
   assert.equal(usableSources(spec, false).length, 3);
@@ -29,9 +30,9 @@ test("unpinned lists only selected slots that have a URL and no pinned source", 
   assert.deepEqual(unpinned(catalog, ["Earth"]), ["Earth lights"]);
 });
 
-test("a tier is built only when the source is at least 90 percent as wide", () => {
+test("a tier is built only when the source is at least as wide as the output", () => {
   assert.equal(fitsTier(2048, "2k"), true);
   assert.equal(fitsTier(2048, "4k"), false);
-  assert.equal(fitsTier(3700, "4k"), true);
+  assert.equal(fitsTier(3700, "4k"), false);
   assert.equal(fitsTier(5760, "8k"), false);
 });

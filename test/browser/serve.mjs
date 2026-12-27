@@ -1,7 +1,7 @@
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const port = Number(process.env.PORT || 4173);
@@ -15,10 +15,11 @@ const TYPES = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
+  ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
 };
 
-const server = http.createServer(async (req, res) => {
+export const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     let rel = decodeURIComponent(url.pathname);
@@ -46,8 +47,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "127.0.0.1", () => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) server.listen(port, "127.0.0.1", () => {
   console.log(`serving ${root} on http://127.0.0.1:${port}`);
 });
-
-

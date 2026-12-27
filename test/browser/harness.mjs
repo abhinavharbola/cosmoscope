@@ -4,8 +4,9 @@ const NASA = {
   flares: [],
 };
 
-export async function installStubs(page) {
-  await page.route("https://api.nasa.gov/**", (route) => {
+export async function installStubs(page, origin = "https://api.nasa.gov", calls = []) {
+  await page.route(origin + "/**", (route) => {
+    calls.push(new URL(route.request().url()).pathname);
     const p = new URL(route.request().url()).pathname;
     const body = p.includes("apod") ? NASA.apod : p.includes("neo") ? NASA.neo : NASA.flares;
     return route.fulfill({ status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
@@ -62,5 +63,3 @@ export async function centerStats(page, buffer) {
 export async function settled(page) {
   await page.waitForFunction(() => document.body.getAttribute("data-flying") === "0", null, { timeout: 30000 });
 }
-
-

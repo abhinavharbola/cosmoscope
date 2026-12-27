@@ -12,5 +12,3 @@ export class TextureLoader {
     throw new Error("TextureLoader is not available in the test stub");
   }
 }
-
-

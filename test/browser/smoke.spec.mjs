@@ -33,7 +33,7 @@ test.describe("session", () => {
     await bootDone(page);
     await expect(page.locator("#fatal")).toBeHidden();
     await expect(page.locator("#intro")).toHaveCount(0);
-    await expect(page).toHaveTitle("Cosmos");
+    await expect(page).toHaveTitle("Cosmoscope");
     await page.keyboard.press("d");
     await expect(page.locator("#diag")).toBeVisible();
     await expect(page.locator("#diag")).toContainText("Shader fallback: no");
@@ -56,7 +56,7 @@ test.describe("session", () => {
       await expect(row).toHaveClass(/active/);
       await expect(page.locator("#plate")).toBeVisible();
       await expect(page.locator("#plate-name")).toHaveText(id);
-      await expect(page).toHaveTitle(`${id} | Cosmos`);
+      await expect(page).toHaveTitle(`${id} | Cosmoscope`);
       await settled(page);
 
       const view = page.viewportSize();
@@ -77,14 +77,37 @@ test.describe("session", () => {
 
   test("the system overview and a label click work", async () => {
     await page.locator("#index .views button", { hasText: "System" }).click();
-    await expect(page).toHaveTitle("Cosmos");
+    await expect(page).toHaveTitle("Cosmoscope");
     await expect(page.locator("#plate")).toBeHidden();
     await settled(page);
     await page.screenshot({ path: `${SHOTS}/00-System.png` });
+    const boxes = await page.locator("#labels .label:visible").evaluateAll((labels) =>
+      labels.map((el) => el.getBoundingClientRect().toJSON()));
+    expect(boxes.length).toBeGreaterThan(2);
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.right <= b.left || b.right <= a.left || a.top >= b.bottom || b.top >= a.bottom).toBe(true);
+      }
+    }
     const label = page.locator("#labels .label", { hasText: "Jupiter" });
     await expect(label).toBeVisible();
     await label.click();
     await expect(page.locator("#plate-name")).toHaveText("Jupiter");
+  });
+
+  test("a right drag cannot offset a new focus, including with reduced motion", async () => {
+    await settled(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.mouse.move(440, 320);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(620, 400, { steps: 3 });
+    await page.mouse.up({ button: "right" });
+    await page.keyboard.press("3");
+    await expect(page.locator("#plate-name")).toHaveText("Earth");
+    await settled(page);
+    await page.mouse.move(500, 320);
+    await expect.poll(() => page.locator("#stage").evaluate((el) => el.style.cursor)).toBe("pointer");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
   });
 
   test("number keys and the inner view change focus", async () => {
@@ -177,7 +200,7 @@ test.describe("session", () => {
 
   test("Escape with nothing open returns to the whole system", async () => {
     await page.keyboard.press("Escape");
-    await expect(page).toHaveTitle("Cosmos");
+    await expect(page).toHaveTitle("Cosmoscope");
     await expect(page.locator("#index .views button", { hasText: "System" })).toHaveClass(/active/);
   });
 
@@ -193,11 +216,9 @@ test("the hash #f=constructor still starts the app at the system view", async ({
   await page.goto("/#f=constructor");
   await bootDone(page);
   await expect(page.locator("#fatal")).toBeHidden();
-  await expect(page).toHaveTitle("Cosmos");
+  await expect(page).toHaveTitle("Cosmoscope");
   await expect(page.locator("#plate")).toBeHidden();
   await expect(page.locator("#index .views button", { hasText: "System" })).toHaveClass(/active/);
   await expect.poll(() => page.evaluate(() => location.hash)).not.toContain("constructor");
   expect(problems).toEqual([]);
 });
-
-

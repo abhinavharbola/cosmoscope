@@ -17,5 +17,3 @@ test("a planet moving away still yields a time inside the frame", () => {
 test("a gap that never closes falls back to the frame end", () => {
   assert.equal(crossingSeconds(10, 20, 5, 5, C), 20);
 });
-
-

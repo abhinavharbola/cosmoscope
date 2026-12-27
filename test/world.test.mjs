@@ -151,6 +151,7 @@ test("a loaded mission tracks the ephemeris and is inactive outside its data win
   frame(Date.parse("2019-01-01T00:00:00Z"));
   assert.equal(cr.active, false);
   assert.equal(cr.marker.visible, false);
+  assert.equal(cr.line.visible, false);
   assert.equal(cr.label.style.display, "none");
   assert.ok(cr.pos.every(finite));
 });
@@ -174,6 +175,7 @@ test("focusing a mission centres the camera on it and survives scale and toggle 
   world.state.showMissions = false;
   frame(MISSION_MS);
   assert.equal(cr.marker.visible, false);
+  assert.equal(cr.line.visible, false);
   assert.equal(cr.line.visible, false);
   assert.equal(cr.label.style.display, "none");
   world.state.showMissions = true;
@@ -262,4 +264,46 @@ test("an out of range camera distance is clamped instead of rejected", () => {
   assert.ok(world.getView().logDist > -8);
 });
 
+test("a long frame reports crossings before the pulse leaves the system and a rewind ends it", () => {
+  const ms = Date.UTC(2026, 10, 7);
+  frame(ms);
+  world.emitPulse(ms);
+  const out = frame(ms + 63000000, 315576000);
+  assert.equal(out.pulseRadius, null);
+  assert.deepEqual(out.arrivals.map((a) => a.id).sort(), PLANETS.map((p) => p.id).sort());
+  assert.ok(out.arrivals.every((v, i, a) => !i || a[i - 1].seconds <= v.seconds));
+  frame(ms);
+  world.emitPulse(ms);
+  frame(ms + 700000);
+  assert.equal(frame(ms + 100000, -300).pulseEnd, "reversed");
+  assert.equal(frame(ms + 700000).arrivals.length, 0);
+});
 
+test("physical Moon coordinates survive size changes and camera panning is disabled", () => {
+  assert.equal(world.controls.enablePan, false);
+  const ms = Date.UTC(2026, 10, 3, 12);
+  world.setTrueScale(false);
+  frame(ms);
+  const moon = world.bodies.Moon;
+  const physical = moon.physical.slice();
+  assert.notDeepEqual(physical, moon.pos);
+  world.setTrueScale(true);
+  frame(ms);
+  assert.deepEqual(physical, moon.pos);
+  assert.deepEqual(physical, moon.physical);
+});
+
+test("both featured eclipses put the shadow axis on the visible Earth", () => {
+  world.setTrueScale(true);
+  for (const event of MOMENTS.filter((m) => m.eclipse)) {
+    world.setFocus("Earth", { eclipse: true, hold: true });
+    frame(Date.parse(event.iso), 0, performance.now() + 3000);
+    assert.equal(world.state.trans, null);
+    const { Earth, Moon } = world.bodies;
+    const axis = world.camera.position.clone().fromArray(Moon.pos).normalize();
+    const offset = axis.clone().fromArray(Moon._trueOffset);
+    const surface = world.camera.position.clone().setLength(Earth.radius);
+    assert.ok(surface.dot(axis) < 0);
+    assert.ok(offset.sub(surface).cross(axis).length() < Earth.radius * 0.01, event.label);
+  }
+});

@@ -84,5 +84,3 @@ test("unit and duration edge cases", () => {
   assert.equal(formatDuration(86400 * 365.25), "1 year");
   assert.equal(formatDuration(86400 * 365.25 * 2.5), "2.5 years");
 });
-
-
