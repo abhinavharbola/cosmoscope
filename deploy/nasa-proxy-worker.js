@@ -85,5 +85,3 @@ export async function handle(request, env, fetchImpl = fetch) {
 }
 
 export default { fetch: (request, env) => handle(request, env) };
-
-

@@ -21,18 +21,16 @@ jobs:
     env:
       NASA_PROXY_URL: ${{ vars.NASA_PROXY_URL }}
       FETCH_TEXTURES: ${{ vars.FETCH_TEXTURES }}
+      REQUIRED_MAPS: ${{ vars.REQUIRED_MAPS }}
+      REQUIRED_MISSIONS: ${{ vars.REQUIRED_MISSIONS }}
       BAKE_MISSIONS: ${{ vars.BAKE_MISSIONS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Install dependencies
-        if: env.FETCH_TEXTURES == 'true' || env.BAKE_MISSIONS == 'true'
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - run: npm install --no-save sharp@0.35.4
-        if: env.FETCH_TEXTURES == 'true'
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - run: npm run textures:fetch -- --only Earth,Moon --require-sha
         if: env.FETCH_TEXTURES == 'true'
       - run: npm run textures:check -- Earth,Moon
@@ -42,21 +40,13 @@ jobs:
       - run: npm test
         if: env.FETCH_TEXTURES == 'true' || env.BAKE_MISSIONS == 'true'
       - run: npx playwright install --with-deps chromium
-        if: env.FETCH_TEXTURES == 'true' || env.BAKE_MISSIONS == 'true'
       - run: npm run test:browser
         if: env.FETCH_TEXTURES == 'true' || env.BAKE_MISSIONS == 'true'
         env:
           CI: "true"
-      - name: Assemble site
-        run: |
-          mkdir _site
-          cp -r index.html src textures vendor data _site/
-          if [ -n "$NASA_PROXY_URL" ]; then
-            node tools/inject-proxy.mjs _site/index.html
-          fi
+      - run: npm run site
+      - run: npm run test:site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - uses: actions/deploy-pages@v4
-
-
