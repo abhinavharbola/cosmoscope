@@ -52,5 +52,3 @@ await writeFile(new URL("SaturnRing.png", outDir), encodePng(rc.width, 48, tall)
 
 total = performance.now() - t0;
 console.log(`total      ${(total / 1000).toFixed(2)} s`);
-
-

@@ -1,15 +1,15 @@
 import {
   mkdir,
   readFile,
-  writeFile,
   stat,
   readdir,
   rename,
   rm
 } from "node:fs/promises";
 
+import { atomicWrite } from "./atomic-write.mjs";
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const texDir = path.join(root, "textures");
 const originals = path.join(root, "out", "originals");
 
+const downloads = path.join(root, "out", "downloads");
 const MASKS = new Set(["bump", "rough", "cloudMask"]);
 const EXTS = [".tif", ".tiff", ".jpg", ".jpeg", ".png"];
 
@@ -92,6 +93,7 @@ const sources = JSON.parse(
   )
 );
 
+if (only?.some((id) => !Object.hasOwn(sources, id))) throw new Error("Unknown texture body");
 if (requireSha) {
   const missing = unpinned(sources, only);
 
@@ -108,6 +110,7 @@ const exists = (file) =>
   );
 
 const failures = [];
+const staged = [];
 
 async function findOriginal(base) {
   const names = await readdir(originals).catch(() => []);
@@ -121,8 +124,11 @@ async function findOriginal(base) {
   return hit ? path.join(originals, hit) : null;
 }
 
-const sha256 = async (file) =>
-  createHash("sha256").update(await readFile(file)).digest("hex");
+async function sha256(file) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest("hex");
+}
 
 async function verify(file, source, spec) {
   if (!source.sha256) {
@@ -133,23 +139,22 @@ async function verify(file, source, spec) {
   const got = await sha256(file);
 
   if (got !== source.sha256) {
-    await rm(file, { force: true });
-
     throw new Error(
       `sha256 mismatch for ${spec.product}: expected ${source.sha256}, got ${got}`
     );
   }
 }
 
-async function download(url, base) {
+async function download(source, base, spec) {
+  const { url } = source;
   const ext = path.extname(new URL(url).pathname).toLowerCase();
 
   const target = path.join(
-    originals,
+    downloads,
     `${base}${EXTS.includes(ext) ? ext : ".jpg"}`
   );
 
-  const part = `${target}.part`;
+  const part = `${target}.${process.pid}.part`;
 
   await rm(part, { force: true });
 
@@ -175,6 +180,7 @@ async function download(url, base) {
       createWriteStream(part)
     );
 
+    await verify(part, source, spec);
     await rename(part, target);
 
     return target;
@@ -188,17 +194,21 @@ async function acquire(id, slot, spec) {
   const base = `${id}_${slot}`;
   const candidates = usableSources(spec, requireSha);
 
-  const cached = force ? null : await findOriginal(base);
-
-  if (cached) {
-    const pins = new Set(candidates.map((c) => c.sha256).filter(Boolean));
-
-    if (!requireSha || pins.has(await sha256(cached))) {
-      console.log(`  using cached ${path.basename(cached)}`);
-      return cached;
+  const original = await findOriginal(base);
+  const pins = new Set(candidates.map((c) => c.sha256).filter(Boolean));
+  if (original && (!force || !candidates.length)) {
+    if (!candidates.length && requireSha) {
+      throw new Error("Manual input has no pinned download. Original preserved.");
     }
+    if (!pins.size || pins.has(await sha256(original))) return original;
+    throw new Error("Original does not match pinned sources. Original preserved.");
+  }
 
-    await rm(cached, { force: true });
+  if (!force) {
+    for (const ext of EXTS) {
+      const file = path.join(downloads, base + ext);
+      if (await exists(file) && (!pins.size || pins.has(await sha256(file)))) return file;
+    }
   }
 
   if (!candidates.length) {
@@ -213,15 +223,9 @@ async function acquire(id, slot, spec) {
     for (let attempt = 1; attempt <= retries; attempt++) {
       console.log(`  downloading ${source.url}${attempt > 1 ? ` (attempt ${attempt}/${retries})` : ""}`);
 
-      let file;
-
       try {
-        file = await download(source.url, base);
-        await verify(file, source, spec);
-        return file;
+        return await download(source, base, spec);
       } catch (error) {
-        if (file) await rm(file, { force: true });
-
         const message =
           error.name === "TimeoutError" || error.name === "AbortError"
             ? `timed out after ${timeoutMs} ms`
@@ -289,12 +293,11 @@ async function convert(sharp, file, id, slot, wanted) {
       ? pipe.greyscale().normalise()
       : pipe.removeAlpha().toColourspace("srgb");
 
-    await pipe.jpeg({
-      quality: 86,
-      mozjpeg: true
-    }).toFile(out);
+    const temp = out + "." + process.pid + ".part";
+    staged.push({ temp, out });
+    await pipe.jpeg({ quality: 86, mozjpeg: true }).toFile(temp);
 
-    const size = (await stat(out)).size;
+    const size = (await stat(temp)).size;
 
     console.log(
       `  ${id} ${slot} ${tier}: ${(size / 1048576).toFixed(2)} MB`
@@ -343,7 +346,7 @@ async function buildManifest() {
       entry.note = src.note;
     }
 
-    if (src.bumpScale) {
+    if (src.bumpScale != null) {
       entry.bumpScale = src.bumpScale;
     }
 
@@ -352,8 +355,8 @@ async function buildManifest() {
     bodies[id] = entry;
   }
 
-  await writeFile(
-    path.join(texDir, "manifest.json"),
+  await mkdir(texDir, { recursive: true });
+  await atomicWrite(path.join(texDir, "manifest.json"),
     `${JSON.stringify({
       version: 2,
       bodies
@@ -376,12 +379,13 @@ if (!manifestOnly) {
     sharp = (await import("sharp")).default;
   } catch {
     console.error(
-      "This tool needs sharp. Run: npm install --no-save sharp"
+      "This tool needs sharp. Run npm ci"
     );
 
     process.exit(2);
   }
 
+  await mkdir(downloads, { recursive: true });
   await mkdir(originals, {
     recursive: true
   });
@@ -409,7 +413,14 @@ if (!manifestOnly) {
   }
 }
 
-await buildManifest();
+try {
+  if (!failures.length) {
+    for (const { temp, out } of staged) await rename(temp, out);
+    await buildManifest();
+  }
+} finally {
+  await Promise.all(staged.map(({ temp }) => rm(temp, { force: true })));
+}
 
 if (failures.length) {
   console.log(`\n${failures.length} item(s) failed:`);
@@ -420,5 +431,3 @@ if (failures.length) {
 
   process.exitCode = 1;
 }
-
-

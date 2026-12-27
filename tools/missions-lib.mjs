@@ -1,6 +1,8 @@
 import * as Astronomy from "astronomy-engine";
-import { AU_KM } from "../src/data.js";
-import { hermiteAt, CATALOG_VERSION, KINDS, DEFAULT_SOURCE } from "../src/missions.js";
+import { validDay } from "../src/dates.js";
+import { VIEWS } from "../src/views.js";
+import { BODIES, AU_KM } from "../src/data.js";
+import { MAX_SAMPLES, hermiteAt, CATALOG_VERSION, KINDS, DEFAULT_SOURCE } from "../src/missions.js";
 
 export const HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api";
 export const POS_DECIMALS = 6;
@@ -33,7 +35,7 @@ export function validateConfig(cfg) {
   const seen = new Set();
   for (const o of cfg.objects) {
     const tag = o && o.id ? o.id : "(no id)";
-    if (!o || !/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(o.id)) errors.push(`${tag}: bad id`);
+    if (!o || typeof o.id !== "string" || Object.hasOwn(BODIES, o.id) || Object.hasOwn(VIEWS, o.id) || !/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(o.id)) errors.push(`${tag}: bad id`);
     else if (seen.has(o.id)) errors.push(`${tag}: duplicate id`);
     else seen.add(o.id);
     if (!o || !o.name) errors.push(`${tag}: name missing`);
@@ -41,10 +43,10 @@ export function validateConfig(cfg) {
     if (!o || typeof o.command !== "string" || !o.command.trim()) errors.push(`${tag}: command missing`);
     const a = o ? Date.parse(`${o.from}T00:00:00Z`) : NaN;
     const b = o ? Date.parse(`${o.to}T00:00:00Z`) : NaN;
-    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) errors.push(`${tag}: from and to must be YYYY-MM-DD with to after from`);
+    if (!o || !validDay(o.from) || !validDay(o.to) || !Number.isFinite(a) || !Number.isFinite(b) || b <= a) errors.push(`${tag}: from and to must be YYYY-MM-DD with to after from`);
     if (!o || !Number.isInteger(o.stepMinutes) || o.stepMinutes < 1) errors.push(`${tag}: stepMinutes must be a positive integer`);
     if (!o || !(o.tolAU > 0)) errors.push(`${tag}: tolAU must be positive`);
-    if (!o || !Number.isInteger(o.maxSamples) || o.maxSamples < 8) errors.push(`${tag}: maxSamples must be an integer of at least 8`);
+    if (!o || !Number.isInteger(o.maxSamples) || o.maxSamples < 8 || o.maxSamples > MAX_SAMPLES) errors.push(`${tag}: maxSamples must be an integer from 8 to ${MAX_SAMPLES}`);
   }
   return errors;
 }
@@ -95,7 +97,10 @@ export function parseVectors(resultText) {
   const jds = [];
   for (const line of text.slice(a + 5, b).split("\n")) {
     const f = line.split(",").map((s) => s.trim());
-    if (f.length < 8) continue;
+    if (!line.trim()) continue;
+    if (f.length < 8 || f.slice(0, 8).some((v) => !v) || !Number.isFinite(Number(f[0])) || Number(f[0]) < 2000000) {
+      throw new Error(`unreadable row: ${line.slice(0, 120)}`);
+    }
     const nums = [f[2], f[3], f[4], f[5], f[6], f[7]].map(Number);
     if (!nums.every(Number.isFinite)) throw new Error(`unreadable row: ${line.slice(0, 120)}`);
     rows.push(nums);
@@ -115,6 +120,7 @@ export function densify(chunks, parsed) {
     c.rows.forEach((r, k) => {
       const jd = c.jds ? c.jds[k] : NaN;
       ms[w] = Number.isFinite(jd) && jd > 2000000 ? tdbJdToUtMs(jd) : ch.startMs + k * ch.stepMs;
+      if (w && ms[w] <= ms[w - 1]) throw new Error("Epochs must strictly increase");
       for (let j = 0; j < 3; j++) {
         p[w * 3 + j] = round(r[j], POS_DECIMALS);
         v[w * 3 + j] = round(r[3 + j], VEL_DECIMALS);
@@ -220,5 +226,3 @@ export function emptyCatalog() {
 export function describeError(errorAU) {
   return `${Math.ceil(errorAU * AU_KM).toLocaleString("en-US")} km`;
 }
-
-

@@ -5,7 +5,7 @@ export function sourcesOf(spec) {
   const seen = new Set();
   return listed
     .filter((s) => s.url && !seen.has(s.url) && seen.add(s.url))
-    .map((s) => ({ url: s.url, sha256: s.sha256 ? String(s.sha256).toLowerCase() : null }));
+    .map((s) => ({ url: s.url, sha256: /^[a-f0-9]{64}$/i.test(s.sha256) ? s.sha256.toLowerCase() : null }));
 }
 
 export function usableSources(spec, requireSha) {
@@ -26,5 +26,5 @@ export function unpinned(catalog, only) {
 }
 
 export function fitsTier(sourceWidth, tier) {
-  return sourceWidth >= WIDTH[tier] * 0.9;
+  return sourceWidth >= WIDTH[tier];
 }

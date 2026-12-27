@@ -1,4 +1,6 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { atomicWrite } from "./atomic-write.mjs";
+import { MAX_CATALOG_KB, parseCatalog } from "../src/missions.js";
+import { readFile, mkdir } from "node:fs/promises";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
 import {
@@ -17,13 +19,13 @@ import {
 const root = new URL("../", import.meta.url);
 const DEFAULT_CONFIG = "tools/missions-sources.json";
 const DEFAULT_OUT = "data/missions.json";
-const DEFAULT_MAX_KB = 1000;
+
 const PAUSE_MS = 400;
 const RETRIES = 3;
 const EXPIRY_WARN_MS = 365 * 86400000;
 
 function parseArgs(argv) {
-  const out = { only: null, config: DEFAULT_CONFIG, out: DEFAULT_OUT, maxKb: DEFAULT_MAX_KB, dry: false };
+  const out = { only: null, config: DEFAULT_CONFIG, out: DEFAULT_OUT, maxKb: MAX_CATALOG_KB, dry: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--only") out.only = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
@@ -33,7 +35,7 @@ function parseArgs(argv) {
     else if (a === "--dry") out.dry = true;
     else throw new Error(`unknown option ${a}`);
   }
-  if (!Number.isFinite(out.maxKb) || out.maxKb <= 0) throw new Error("--max-kb must be a positive number");
+  if (!Number.isFinite(out.maxKb) || out.maxKb <= 0 || out.maxKb > MAX_CATALOG_KB) throw new Error("--max-kb must be positive and within the release size limit");
   return out;
 }
 
@@ -43,7 +45,7 @@ async function request(url, fetchImpl) {
   let last = null;
   for (let attempt = 1; attempt <= RETRIES; attempt++) {
     try {
-      const res = await fetchImpl(url, { headers: { "user-agent": "cosmoscope-mission-baker" } });
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(60000), headers: { "user-agent": "cosmoscope-mission-baker" } });
       if (!res.ok) {
         let detail = "";
         try {
@@ -77,7 +79,8 @@ export async function bakeObject(cfg, fetchImpl = fetch, pause = PAUSE_MS) {
     if (one.rows.length !== chunk.rows) {
       throw new Error(`${cfg.id}: asked for ${chunk.rows} rows and got ${one.rows.length}. Check the from and to dates against the target's ephemeris coverage.`);
     }
-    if (!target) target = one.target;
+    if (!one.target || (target && one.target !== target)) throw new Error("Missing or inconsistent Horizons target");
+    target = one.target;
     parsed.push(one);
     await sleep(pause);
   }
@@ -96,7 +99,7 @@ async function readJson(file, fallback) {
   }
 }
 
-export async function main(argv) {
+export async function main(argv, fetchImpl = fetch) {
   const opts = parseArgs(argv);
   const cfg = await readJson(opts.config);
   const problems = validateConfig(cfg);
@@ -119,7 +122,7 @@ export async function main(argv) {
   for (const o of wanted) {
     process.stdout.write(`${o.id}: ${planChunks(o).total} dense rows ... `);
     try {
-      const r = await bakeObject(o);
+      const r = await bakeObject(o, fetchImpl);
       catalog.objects[o.id] = r.entry;
       console.log(`${r.kept} samples, tolerance ${r.tolAU.toExponential(2)} AU, max error ${describeError(r.entry.errorAU)}${r.target ? `, target "${r.target}"` : ""}`);
       if (Date.parse(`${o.to}T00:00:00Z`) - Date.now() < EXPIRY_WARN_MS) console.warn(`  warning: ${o.id} data ends ${o.to}, less than a year away. Extend "to" in the config.`);
@@ -140,13 +143,17 @@ export async function main(argv) {
   if (kb > opts.maxKb) {
     throw new Error(`catalog is ${kb.toFixed(0)} KB, over the ${opts.maxKb} KB cap. Raise tolAU, lower maxSamples or shorten the window in ${opts.config}. Nothing was written.`);
   }
+  if (failures.length) throw new Error(`Failed: ${failures.join(", ")}. Catalog unchanged.`);
+  const checked = parseCatalog(JSON.parse(body));
+  if (Object.keys(checked.objects).length !== Object.keys(ordered).length || !wanted.length) {
+    throw new Error("Catalog failed runtime validation. Nothing written.");
+  }
   if (!opts.dry) {
-    const target = new URL(opts.out, root);
-    await mkdir(path.dirname(fileURLToPath(target)), { recursive: true });
-    await writeFile(target, body);
+    const target = fileURLToPath(new URL(opts.out, root));
+    await mkdir(path.dirname(target), { recursive: true });
+    await atomicWrite(target, body);
     console.log(`wrote ${opts.out}`);
   }
-  if (failures.length) throw new Error(`failed: ${failures.join(", ")}. Fix command, from or to in ${opts.config} and rerun with --only ${failures.join(",")}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -155,5 +162,3 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   });
 }
-
-
