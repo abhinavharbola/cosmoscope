@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cosmos</title>
+<title>Cosmoscope</title>
 <meta name="description" content="A solar system you can scrub through time, driven by real ephemerides and NASA data.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cHh7MYZdv5A6xXa8Wl5KJw0QCccauTtFIkXpnACdC0c='; style-src 'self'; font-src 'self'; img-src 'self' data: https://apod.nasa.gov; connect-src 'self' https://api.nasa.gov; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#05070d">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Cosmos">
+<meta property="og:title" content="Cosmoscope">
 <meta property="og:description" content="A solar system you can scrub through time, driven by real ephemerides and NASA data.">
 <meta name="twitter:card" content="summary">
 <meta name="nasa-proxy" content="">
@@ -31,12 +31,13 @@
 
 <div id="left">
   <header id="mast">
-    <button class="wordmark" id="wordmark" title="Whole system (Esc)">Cosmos</button>
+    <button class="wordmark" id="wordmark" title="Whole system (Esc)">Cosmoscope</button>
     <button id="clock" class="clock" title="Switch between local time and UTC">
       <span id="clock-date"></span>
       <span class="clock-line"><span id="clock-time"></span><span id="clock-zone"></span></span>
     </button>
     <div id="clock-state" class="state"></div>
+    <button class="ghost" id="almanac-toggle" aria-controls="almanac" aria-expanded="false">Almanac</button>
     <div class="cap almanac-title" id="almanac-title">The sky now</div>
     <dl id="almanac"></dl>
   </header>
@@ -55,6 +56,10 @@
 <aside id="plate" hidden>
   <h2 id="plate-name"></h2>
   <div id="plate-type" class="cap"></div>
+  <div id="surface-status" class="mono dim"></div>
+  <p id="event-caption" hidden></p>
+  <p id="plate-light" class="light"></p>
+  <button id="track-jump" class="ghost" hidden>Go to first sample</button>
   <div class="meter-wrap">
     <div class="meter"><span id="meter-fill"></span></div>
     <div id="meter-label" class="mono dim"></div>
@@ -62,7 +67,6 @@
   <table id="plate-table"></table>
   <button id="plate-more" class="ghost">More data</button>
   <p id="plate-facts"></p>
-  <p id="plate-light" class="light"></p>
   <p id="plate-src" class="src"></p>
 </aside>
 
@@ -91,7 +95,7 @@
     </div>
     <div class="tools">
       <div class="menu">
-        <button id="btn-jump" class="ghost" aria-haspopup="true" aria-expanded="false">Jump</button>
+        <button id="btn-jump" class="ghost" aria-controls="jump" aria-expanded="false">Jump</button>
         <div id="jump" class="pop" hidden>
           <label class="datebox"><span class="cap">Date</span><input id="date-input" type="date" min="1801-01-01" max="2198-12-31"></label>
           <div class="pop-rule"></div>
@@ -103,7 +107,7 @@
         </div>
       </div>
       <div class="menu">
-        <button id="btn-view" class="ghost" aria-haspopup="true" aria-expanded="false">View</button>
+        <button id="btn-view" class="ghost" aria-controls="view" aria-expanded="false">View <span id="size-mode"></span></button>
         <div id="view" class="pop" hidden>
           <button id="btn-sizes" class="pop-item" title="True-scale sizes (T)"></button>
           <button id="btn-orbits" class="pop-item" title="Orbit trails (V)"></button>
@@ -111,6 +115,8 @@
           <button id="btn-missions" class="pop-item" title="Spacecraft, comets and asteroids" hidden></button>
           <button id="btn-quality" class="pop-item" title="Surface texture detail for the focused body" hidden></button>
           <div class="pop-rule"></div>
+          <button id="copy-link" class="pop-item">Copy link</button>
+          <span id="share-status" role="status"></span>
           <button id="btn-help" class="pop-item"><span>Keyboard shortcuts</span><b>?</b></button>
           <button id="btn-about" class="pop-item"><span>About and credits</span></button>
         </div>
@@ -146,7 +152,7 @@
 
 <div id="about" class="modal" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
   <div class="help-card about-card" id="about-card" tabindex="-1">
-    <h3 id="about-title">About Cosmos</h3>
+    <h3 id="about-title">About Cosmoscope</h3>
     <p>A solar system you can scrub through time, from 1801 to 2198. Positions are computed in your browser, and facts come from NASA.</p>
     <dl>
       <dt>Positions</dt><dd><a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">astronomy-engine</a>, with illustrative orbits for a few small moons, labelled as such.</dd>
@@ -172,12 +178,12 @@
 </aside>
 
 <div id="hint" role="status" hidden>
-  <span>Drag to orbit, scroll to zoom, click a body to fly there. Open Jump for guided tours, or press ? for shortcuts.</span>
+  <span>Drag to orbit. Select a world to explore.</span>
   <button id="hint-close" class="ghost" type="button">Got it</button>
 </div>
 
 <div id="intro">
-  <div class="intro-mark">Cosmos</div>
+  <div class="intro-mark">Cosmoscope</div>
   <div id="intro-line" class="mono">Computing positions</div>
   <div class="intro-bar"><span id="intro-fill"></span></div>
 </div>
@@ -189,5 +195,3 @@
 <script src="src/boot.js"></script>
 </body>
 </html>
-
-
