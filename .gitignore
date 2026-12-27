@@ -1,6 +1,10 @@
 node_modules/
 out/
+_site/
 test-results/
 playwright-report/
-*.part
+.wrangler/
+.dev.vars*
+.env*
+*.log
 .DS_Store
